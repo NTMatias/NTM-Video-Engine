@@ -1,0 +1,452 @@
+[
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#scene-0"
+ },
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#ji-hh-0"
+ },
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 0.1,
+  "frame": 3,
+  "type": "show",
+  "label": "#ji-cc-0"
+ },
+ {
+  "t": 0.3333,
+  "frame": 10,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 0.4333,
+  "frame": 13,
+  "type": "show",
+  "label": "#ji-eb-0"
+ },
+ {
+  "t": 0.4333,
+  "frame": 13,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 4.7667,
+  "frame": 143,
+  "type": "show",
+  "label": "#scene-1"
+ },
+ {
+  "t": 4.7667,
+  "frame": 143,
+  "type": "cut",
+  "label": "beat_1_app_full_hero_stamps"
+ },
+ {
+  "t": 4.7667,
+  "frame": 143,
+  "type": "show",
+  "label": "#ji-bh-1"
+ },
+ {
+  "t": 4.7667,
+  "frame": 143,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 4.9,
+  "frame": 147,
+  "type": "show",
+  "label": "#ji-app-1"
+ },
+ {
+  "t": 5.1667,
+  "frame": 155,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 5.2333,
+  "frame": 157,
+  "type": "show",
+  "label": ".ji-stamp-chip"
+ },
+ {
+  "t": 5.3667,
+  "frame": 161,
+  "type": "show",
+  "label": ".ji-stamp-chip"
+ },
+ {
+  "t": 5.5,
+  "frame": 165,
+  "type": "show",
+  "label": ".ji-stamp-chip"
+ },
+ {
+  "t": 9.7,
+  "frame": 291,
+  "type": "show",
+  "label": "#scene-2"
+ },
+ {
+  "t": 9.7,
+  "frame": 291,
+  "type": "cut",
+  "label": "beat_2_app_macro_click_stamp"
+ },
+ {
+  "t": 9.7,
+  "frame": 291,
+  "type": "show",
+  "label": "#ji-mh-2"
+ },
+ {
+  "t": 9.7,
+  "frame": 291,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 9.8,
+  "frame": 294,
+  "type": "show",
+  "label": "#ji-mf-2"
+ },
+ {
+  "t": 10,
+  "frame": 300,
+  "type": "show",
+  "label": "#ji-cur-2"
+ },
+ {
+  "t": 10.0333,
+  "frame": 301,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 11.4,
+  "frame": 342,
+  "type": "show",
+  "label": "#ji-fr1-2"
+ },
+ {
+  "t": 11.4,
+  "frame": 342,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 11.4,
+  "frame": 342,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 11.4333,
+  "frame": 343,
+  "type": "show",
+  "label": "#ji-rip1-2"
+ },
+ {
+  "t": 11.4667,
+  "frame": 344,
+  "type": "show",
+  "label": "#ji-cbar-2"
+ },
+ {
+  "t": 11.5333,
+  "frame": 346,
+  "type": "count",
+  "label": "start 48"
+ },
+ {
+  "t": 11.6333,
+  "frame": 349,
+  "type": "show",
+  "label": "#ji-cur-2"
+ },
+ {
+  "t": 11.7,
+  "frame": 351,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 12.6333,
+  "frame": 379,
+  "type": "show",
+  "label": "#ji-fr2-2"
+ },
+ {
+  "t": 12.6333,
+  "frame": 379,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 12.6333,
+  "frame": 379,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 12.6667,
+  "frame": 380,
+  "type": "show",
+  "label": "#ji-rip2-2"
+ },
+ {
+  "t": 12.9,
+  "frame": 387,
+  "type": "count",
+  "label": "land 9"
+ },
+ {
+  "t": 12.9,
+  "frame": 387,
+  "type": "show",
+  "label": "#ji-st-2"
+ },
+ {
+  "t": 12.9,
+  "frame": 387,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 14.4667,
+  "frame": 434,
+  "type": "show",
+  "label": "#scene-3"
+ },
+ {
+  "t": 14.4667,
+  "frame": 434,
+  "type": "cut",
+  "label": "beat_3_app_macro_reels_trick"
+ },
+ {
+  "t": 14.4667,
+  "frame": 434,
+  "type": "show",
+  "label": "#ji-rh-3"
+ },
+ {
+  "t": 14.4667,
+  "frame": 434,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 14.5667,
+  "frame": 437,
+  "type": "show",
+  "label": "#ji-rf-3"
+ },
+ {
+  "t": 14.8,
+  "frame": 444,
+  "type": "show",
+  "label": "#ji-rcur-3"
+ },
+ {
+  "t": 14.8333,
+  "frame": 445,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 14.9333,
+  "frame": 448,
+  "type": "show",
+  "label": ".ji-trick-pill"
+ },
+ {
+  "t": 15.1333,
+  "frame": 454,
+  "type": "show",
+  "label": ".ji-trick-pill"
+ },
+ {
+  "t": 16.0333,
+  "frame": 481,
+  "type": "show",
+  "label": "#ji-rfr1-3"
+ },
+ {
+  "t": 16.0333,
+  "frame": 481,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 16.0333,
+  "frame": 481,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 16.0667,
+  "frame": 482,
+  "type": "show",
+  "label": "#ji-rrip1-3"
+ },
+ {
+  "t": 16.3,
+  "frame": 489,
+  "type": "show",
+  "label": "#ji-rcur-3"
+ },
+ {
+  "t": 17.2667,
+  "frame": 518,
+  "type": "show",
+  "label": "#ji-rfr2-3"
+ },
+ {
+  "t": 17.2667,
+  "frame": 518,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 17.2667,
+  "frame": 518,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 17.3,
+  "frame": 519,
+  "type": "show",
+  "label": "#ji-rrip2-3"
+ },
+ {
+  "t": 18.6,
+  "frame": 558,
+  "type": "show",
+  "label": "#scene-4"
+ },
+ {
+  "t": 18.6,
+  "frame": 558,
+  "type": "cut",
+  "label": "beat_4_ojo_honest_caveat"
+ },
+ {
+  "t": 18.6,
+  "frame": 558,
+  "type": "show",
+  "label": "#ji-oh-4"
+ },
+ {
+  "t": 18.6,
+  "frame": 558,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 18.7333,
+  "frame": 562,
+  "type": "show",
+  "label": "#ji-oc-4"
+ },
+ {
+  "t": 18.9333,
+  "frame": 568,
+  "type": "show",
+  "label": ".ji-ojo-item"
+ },
+ {
+  "t": 19,
+  "frame": 570,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 19.1333,
+  "frame": 574,
+  "type": "show",
+  "label": ".ji-ojo-item"
+ },
+ {
+  "t": 19.3333,
+  "frame": 580,
+  "type": "show",
+  "label": ".ji-ojo-item"
+ },
+ {
+  "t": 24.4333,
+  "frame": 733,
+  "type": "show",
+  "label": "#scene-5"
+ },
+ {
+  "t": 24.4333,
+  "frame": 733,
+  "type": "cut",
+  "label": "beat_5_joya_cta"
+ },
+ {
+  "t": 24.4333,
+  "frame": 733,
+  "type": "show",
+  "label": "#ji-cq-5"
+ },
+ {
+  "t": 24.4333,
+  "frame": 733,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 24.6333,
+  "frame": 739,
+  "type": "show",
+  "label": "#ji-cp-5"
+ },
+ {
+  "t": 24.8333,
+  "frame": 745,
+  "type": "show",
+  "label": "#ji-cs-5"
+ },
+ {
+  "t": 24.9,
+  "frame": 747,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 27.6667,
+  "frame": 830,
+  "type": "show",
+  "label": "#ji-cc-5"
+ },
+ {
+  "t": 28.2,
+  "frame": 846,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 28.2333,
+  "frame": 847,
+  "type": "press",
+  "label": "target_press"
+ }
+]

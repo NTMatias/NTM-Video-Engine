@@ -4,34 +4,81 @@ import html
 import json
 import logging
 from pathlib import Path
-from typing import Any
+
+from PIL import Image
 
 from core.config import EngineConfig
-from core.models import VideoFormat, VoiceClip
+from core.models import Storyboard, VideoFormat, VoiceClip
 from core.truth_base import AppTruth
 from engines.scripts.showcase_scripts import ShowcaseBeat, ShowcasePlan
 from engines.visuals.hyperframes_composer import (
     HyperFramesProject,
     _build_subtitle_chunks,
-    _compute_rms_envelope,
     _copy_runtime,
     _prepare_app_media,
 )
-from core.models import Storyboard
 
 logger = logging.getLogger("ntm_engine.studio_formats")
+
+# Exact normalized (x0, y0, x1, y1) real UI panel crops verified against v0.3 screenshots
+UI_CROP_BOXES: dict[str, dict[str, tuple[float, float, float, float]]] = {
+    "clipcut": {
+        "presets": (0.595, 0.135, 0.990, 0.515),     # PRESET DE EXPORTACIÓN (Discord <10 MB, WhatsApp <25 MB, GIF HD)
+        "transform": (0.595, 0.525, 0.990, 0.935),   # TRANSFORMACIÓN Y AUDIO PRO (9:16, Velocidad, Volumen)
+    },
+    "safetune": {
+        "profiles": (0.235, 0.190, 0.990, 0.955),    # 5 Perfiles Curados (PC Modesta, Anti-IA, Gaming, Ultra Clean)
+        "topbar": (0.235, 0.045, 0.990, 0.205),      # Estado / CPU / RAM / 37.2 MB
+    },
+    "streamlite": {
+        "controls": (0.010, 0.635, 0.990, 0.985),    # MEZCLADOR DE AUDIO + RENDIMIENTO + CONTROLES
+    },
+}
 
 
 def _esc(text: str) -> str:
     return html.escape(str(text or ""), quote=True)
 
 
+def _generate_ui_crops(app_key: str, primary_shot_abs: Path | None, hf_assets: Path) -> dict[str, str]:
+    """Generate crisp, exact Pillow crops of real app panels (zero black voids, zero clipped buttons)."""
+    crops: dict[str, str] = {}
+    if primary_shot_abs is None or not primary_shot_abs.is_file():
+        return crops
+    spec = UI_CROP_BOXES.get(app_key, {})
+    if not spec:
+        return crops
+    out_dir = hf_assets / f"crops_{app_key}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with Image.open(primary_shot_abs) as im:
+        im_w, im_h = im.size
+        for crop_name, (x0, y0, x1, y1) in spec.items():
+            box = (
+                max(0, int(round(x0 * im_w))),
+                max(0, int(round(y0 * im_h))),
+                min(im_w, int(round(x1 * im_w))),
+                min(im_h, int(round(y1 * im_h))),
+            )
+            dst = out_dir / f"crop_{crop_name}.png"
+            cropped = im.crop(box)
+            # Upscale crisply if needed so macro panels look sharp at 1080p
+            if cropped.width < 920:
+                scale = 960.0 / max(1, cropped.width)
+                cropped = cropped.resize(
+                    (int(round(cropped.width * scale)), int(round(cropped.height * scale))),
+                    Image.Resampling.LANCZOS,
+                )
+            cropped.save(dst, format="PNG")
+            crops[crop_name] = f"assets/crops_{app_key}/{dst.name}"
+    return crops
+
+
 def _svg_cursor(cid: str, accent: str) -> str:
     return (
-        f'<svg id="{cid}" class="sf-cursor" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">'
+        f'<svg id="{cid}" class="sf-cursor" viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">'
         f'<path d="M10 6 L10 52 L22 40 L31 58 L39 54 L30 37 L46 37 Z" '
-        f'fill="#FFFFFF" stroke="#0B0D12" stroke-width="4.2" stroke-linejoin="round"/>'
-        f'<circle cx="13" cy="10" r="3.4" fill="{accent}"/></svg>'
+        f'fill="#FFFFFF" stroke="#0B0D12" stroke-width="4.4" stroke-linejoin="round"/>'
+        f'<circle cx="13" cy="10" r="3.6" fill="{accent}"/></svg>'
     )
 
 
@@ -44,7 +91,7 @@ def _svg_check(color: str, size: int = 56) -> str:
     )
 
 
-def _svg_shield(color: str, size: int = 110) -> str:
+def _svg_shield(color: str, size: int = 112) -> str:
     return (
         f'<svg viewBox="0 0 96 96" width="{size}" height="{size}" aria-hidden="true">'
         f'<path d="M48 8 L82 22 V48 C82 70 66 82 48 88 C30 82 14 70 14 48 V22 Z" '
@@ -63,7 +110,7 @@ def _svg_warn(color: str = "#FACC15", size: int = 72) -> str:
     )
 
 
-def _svg_undo(color: str, size: int = 44) -> str:
+def _svg_undo(color: str, size: int = 46) -> str:
     return (
         f'<svg viewBox="0 0 48 48" width="{size}" height="{size}" aria-hidden="true">'
         f'<path d="M14 18 H30 C37 18 40 23 40 29 C40 35 35 38 28 38 H18" fill="none" stroke="{color}" stroke-width="5" stroke-linecap="round"/>'
@@ -80,7 +127,7 @@ def _beat_windows(beats: list[ShowcaseBeat], voice_clips: list[VoiceClip], total
         elif b.index in clip_map:
             starts.append(max(starts[-1] + 0.5, round(float(clip_map[b.index].start_s) - 0.08, 3)))
         else:
-            prev_len = max(2.8, len(beats[i - 1].narration.split()) / 2.6)
+            prev_len = max(2.8, len(beats[i - 1].narration.split()) / 2.8)
             starts.append(round(starts[-1] + prev_len, 3))
     out: list[tuple[ShowcaseBeat, float, float]] = []
     for i, b in enumerate(beats):
@@ -92,17 +139,38 @@ def _beat_windows(beats: list[ShowcaseBeat], voice_clips: list[VoiceClip], total
     return out
 
 
-def _safe_pan_percents(fx: float, fy: float, scale: float) -> tuple[float, float]:
-    """Compute GSAP xPercent/yPercent so scaled screenshot fills frame edge-to-edge."""
-    if scale <= 1.0:
-        return 0.0, 0.0
-    max_shift = ((scale - 1.0) / 2.0) * 100.0 / scale
-    # Desired shift to center (fx, fy) when GSAP applies translate then scale:
-    raw_tx = (0.5 - fx) * 100.0
-    raw_ty = (0.5 - fy) * 100.0
-    tx = max(-max_shift, min(max_shift, raw_tx))
-    ty = max(-max_shift, min(max_shift, raw_ty))
-    return round(tx, 1), round(ty, 1)
+def _ambient_sparks_html(idx: int, accent: str, sec: str, is_light: bool = False) -> str:
+    """High-energy floating micro-elements so every frame feels alive & kinetic."""
+    pts = [
+        (6, 18, 18, accent, 14),
+        (91, 22, 16, sec, -16),
+        (10, 62, 14, "#111827" if is_light else "#FFFFFF", 22),
+        (89, 58, 20, accent, -12),
+        (18, 34, 12, sec, 18),
+        (84, 36, 14, accent, -20),
+    ]
+    return "\n".join(
+        f'<div id="spk-{idx}-{k}" class="sf-spark" '
+        f'style="left:{px}%;top:{py}%;width:{sz}px;height:{sz}px;background:{col};opacity:{0.48 if is_light else 0.38};transform:rotate({rot}deg);" '
+        f'aria-hidden="true"></div>'
+        for k, (px, py, sz, col, rot) in enumerate(pts)
+    )
+
+
+def _spark_drift_js(idx: int, f0: int, f1: int) -> list[str]:
+    return [
+        f"D.livingDrift(M, '#spk-{idx}-{k}', {f0}, {f1}, {10 + (k % 3) * 6}, {16 + (k % 2) * 10}, {22 if k % 2 == 0 else -22}, {0.11 + (k % 3) * 0.025:.3f});"
+        for k in range(6)
+    ]
+
+
+def _sheen_js(sel: str, f0: int, f1: int) -> str:
+    """Sweeping diagonal light sheen crossing UI cards for continuous premium polish."""
+    mid = f0 + max(18, int((f1 - f0) * 0.45))
+    return (
+        f"M.kf('{sel}', 'x', [[{f0}, -1100, 'cruise'], [{mid}, 1100, 'softInOut'], "
+        f"[{mid + 4}, -1100, 'cruise'], [{f1}, 1100, 'softInOut']]);"
+    )
 
 
 def _build_beat_html_js(
@@ -114,21 +182,23 @@ def _build_beat_html_js(
     w: int,
     h: int,
     shot_rel: str | None,
+    crops: dict[str, str],
     demo_frames: list[str],
     is_last: bool,
 ) -> tuple[str, str]:
     idx = beat.index
     f0 = int(round(start_s * fps))
     f1 = int(round(end_s * fps))
-    dur_f = max(18, f1 - f0)
+    dur_f = max(20, f1 - f0)
     k = beat.beat_kind
     accent = plan.accent_hex
     sec = plan.secondary_hex
     app_w = int(w * 0.94)
-    img_h = int(app_w * 0.72)  # matches ~4:3/16:11 app captures crisply
+    crop_src = crops.get(beat.crop_key, shot_rel or "") if beat.crop_key else (shot_rel or "")
 
-    html_body = ""
+    sparks = _ambient_sparks_html(idx, accent, sec, beat.is_light_bg)
     js: list[str] = [f"M.show('#scene-{idx}', {f0}, {f1 if not is_last else 'Infinity'});"]
+    js.extend(_spark_drift_js(idx, f0, f1))
     if idx > 0:
         js.append(f"M.mark({f0}, 'cut', 'beat_{idx}_{k}');")
 
@@ -138,144 +208,153 @@ def _build_beat_html_js(
     if k == "split_pain_vs_speed":
         html_body = f"""
         <div class="pe-split-wrap" id="wrap-{idx}">
-          <div class="pe-half pe-half-pain" id="pe-pain-{idx}">
-            <div class="pe-card-pain" data-ui="1">
-              <div class="pe-alert-tag">⚠ Windows saturado</div>
-              <div class="pe-pain-title">Lento y lleno de anuncios</div>
-              <div class="pe-bar-track"><div class="pe-bar-red" id="pe-bar-{idx}"></div></div>
-            </div>
+          {sparks}
+          <div class="pe-card-pain" id="pe-pain-{idx}" data-ui="1">
+            <div class="pe-alert-tag">⚠ Windows saturado</div>
+            <div class="pe-pain-title">Lento y lleno de anuncios</div>
+            <div class="pe-bar-track"><div class="pe-bar-red" id="pe-bar-{idx}"></div></div>
           </div>
-          <div class="pe-half pe-half-clean" id="pe-clean-{idx}">
-            <div class="pe-clean-title">¿Y miedo a <span class="c-emerald">romper</span> tu compu?</div>
-          </div>
-          <div class="pe-diag-seam" id="pe-seam-{idx}" aria-hidden="true"></div>
+          <div class="pe-clean-title" id="pe-clean-{idx}">¿Y miedo a <span class="c-emerald">romper</span> tu PC?</div>
         </div>
         """
         js += [
-            f"D.squashLand(M, '#pe-pain-{idx}', {f0}, {{ dropY: -40, enterFrames: 8 }});",
-            f"M.kf('#pe-bar-{idx}', 'scaleX', [[{f0 + 4}, 0.25, 'cruise'], [{f0 + 36}, 0.92, 'softLand']]);",
-            f"D.oversizeArrival(M, '#pe-clean-{idx}', {f0 + 16}, 1.38, {{ frames: 10 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 5, 0.25, 0.06);",
+            f"D.squashLand(M, '#pe-pain-{idx}', {f0}, {{ dropY: -50, enterFrames: 7 }});",
+            f"M.kf('#pe-bar-{idx}', 'scaleX', [[{f0 + 4}, 0.20, 'cruise'], [{f0 + 28}, 0.95, 'whip']]);",
+            f"M.kf('#pe-pain-{idx}', 'x', [[{f0 + 26}, 0, 'cruise'], [{f0 + 28}, -14, 'cruise'], [{f0 + 30}, 14, 'cruise'], [{f0 + 32}, 0, 'softLand']]);",
+            f"D.oversizeArrival(M, '#pe-clean-{idx}', {f0 + 14}, 1.52, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.45, 0.11);",
         ]
 
     elif k == "app_full_hero":
         badges = "".join(f'<div class="pe-chip" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
         html_body = f"""
         <div class="sf-stage" id="wrap-{idx}">
-          <div class="pe-hero-head" id="pe-hh-{idx}">
-            <span class="c-emerald">{_esc(beat.headline)}</span>
-          </div>
+          {sparks}
+          <div class="pe-hero-head" id="pe-hh-{idx}"><span class="c-emerald">{_esc(beat.headline)}</span></div>
           <div class="pe-hero-sub" id="pe-hs-{idx}">{_esc(beat.subtext)}</div>
-          <div class="pe-app-shell" id="pe-app-{idx}" data-ui="captured" style="width:{app_w}px;">
-            <img class="sf-app-img" src="{shot_rel or ''}" alt="SafeTune interface" />
+          <div class="pe-app-shell sf-sheen-host" id="pe-app-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-app-img" src="{shot_rel or ''}" alt="SafeTune" />
+            <div class="sf-sheen" id="pe-shn-{idx}" aria-hidden="true"></div>
           </div>
           <div class="pe-chip-row" id="pe-chips-{idx}">{badges}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#pe-hh-{idx}', {f0}, 1.5, {{ frames: 9 }});",
-            f"D.squashLand(M, '#pe-app-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 9, squashX: 1.03, squashY: 0.96 }});",
-            f"M.kf('#pe-app-{idx}', 'scale', [[{f0 + 13}, 1.0, 'cruise'], [{f1}, 1.045, 'cruise']]);",
-            f"D.overlapGroup(M, '#pe-chips-{idx} .pe-chip', {f0 + 18}, 5, {{ fromY: 36, fromScale: 0.9 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.18, 0.055);",
+            f"D.oversizeArrival(M, '#pe-hh-{idx}', {f0}, 1.62, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#pe-app-{idx}', {f0 + 4}, {{ dropY: 80, enterFrames: 8 }});",
+            f"M.kf('#pe-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            _sheen_js(f"#pe-shn-{idx}", f0 + 8, f1),
+            f"D.overlapGroup(M, '#pe-chips-{idx} .pe-chip', {f0 + 14}, 4, {{ fromY: 44, fromScale: 0.88 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "light_flash_macro_zoom":
-        # Dramatic flash to warm cream paper ("CERO MIEDO.") + real macro zoom onto PC Modesta
-        tx, ty = _safe_pan_percents(beat.zoom_focus_x, beat.zoom_focus_y, beat.zoom_scale)
-        cx_px = int(app_w * 0.72)
-        cy_px = int(img_h * 0.50)
-        click_f = f0 + max(32, int(dur_f * 0.58))
+        # Crisp Pillow crop of SafeTune's 5 profiles — ZERO clipped text!
+        c1 = f0 + max(18, int(dur_f * 0.38))
+        c2 = f0 + max(34, int(dur_f * 0.70))
         html_body = f"""
         <div class="sf-stage pe-light-scene" id="wrap-{idx}">
+          {sparks}
           <div class="pe-flash-word" id="pe-fw-{idx}">{_esc(beat.headline)}</div>
           <div class="pe-flash-sub" id="pe-fs-{idx}">{_esc(beat.subtext)}</div>
-          <div class="pe-macro-frame" id="pe-mf-{idx}" data-ui="captured" style="width:{app_w}px;height:{img_h}px;">
-            <img class="sf-macro-img" id="pe-mi-{idx}" src="{shot_rel or ''}" alt="SafeTune PC Modesta zoom"
-                 style="transform-origin: center center;" />
-            <div class="sf-callout-pill pe-pill-emerald" id="pe-cp-{idx}" data-ui="1">{_esc(beat.callout_label)}</div>
-            <div class="sf-ripple" id="pe-rip-{idx}" style="border-color:{accent};" aria-hidden="true"></div>
+          <div class="sf-crop-card pe-crop-card sf-sheen-host" id="pe-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{crop_src}" alt="SafeTune perfiles reales" />
+            <div class="sf-focus-ring" id="pe-fr1-{idx}" style="left:51%;top:17%;width:48%;height:26%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="pe-fr2-{idx}" style="left:2%;top:71%;width:48%;height:26%;border-color:{accent};"></div>
+            <div class="sf-ripple" id="pe-rip1-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="pe-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-sheen" id="pe-msh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"pe-cur-{idx}", accent)}
           </div>
-          {_svg_cursor(f"pe-cur-{idx}", accent)}
+          <div class="sf-pill-row" id="pe-pr-{idx}">
+            <div class="pe-tag-pill" data-ui="1">PC Modesta</div>
+            <div class="pe-tag-pill" data-ui="1">Simular primero</div>
+          </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#pe-fw-{idx}', {f0}, 1.78, {{ frames: 10, ease: 'crashIn' }});",
-            f"D.squashLand(M, '#pe-fs-{idx}', {f0 + 5}, {{ dropY: -25, enterFrames: 6 }});",
-            f"D.squashLand(M, '#pe-mf-{idx}', {f0 + 10}, {{ dropY: 60, enterFrames: 8, squashX: 1.03, squashY: 0.96 }});",
-            f"M.kf('#pe-mi-{idx}', 'scale', [[{f0 + 10}, 1.02, 'cruise'], [{f0 + 34}, {beat.zoom_scale:.2f}, 'softLand'], [{f1}, {beat.zoom_scale + 0.08:.2f}, 'cruise']]);",
-            f"M.kf('#pe-mi-{idx}', 'xPercent', [[{f0 + 10}, 0, 'cruise'], [{f0 + 34}, {tx:.1f}, 'softLand']]);",
-            f"M.kf('#pe-mi-{idx}', 'yPercent', [[{f0 + 10}, 0, 'cruise'], [{f0 + 34}, {ty:.1f}, 'softLand']]);",
-            f"D.anticipateLaunch(M, '#pe-cp-{idx}', {f0 + 28}, -60, 0, {{ mode: 'enter', launchFrames: 9 }});",
-            f"D.arcCursor(M, '#pe-cur-{idx}', {{ x: {int(w * 0.88)}, y: {int(h * 0.68)} }}, {{ x: {int(w * 0.68)}, y: {int(h * 0.52)} }}, {f0 + 30}, 16, {click_f}, {{ targetEl: '#pe-cp-{idx}', rippleEl: '#pe-rip-{idx}', rippleSize: 130, hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.15, 0.055);",
+            f"D.oversizeArrival(M, '#pe-fw-{idx}', {f0}, 1.85, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#pe-mf-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 8 }});",
+            _sheen_js(f"#pe-msh-{idx}", f0 + 10, f1),
+            f"D.oversizeArrival(M, '#pe-fr1-{idx}', {c1}, 1.28, {{ frames: 7, hideAt: {c2 - 2} }});",
+            f"D.arcCursor(M, '#pe-cur-{idx}', {{ x: 180, y: 540 }}, {{ x: 840, y: 270 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#pe-rip1-{idx}', rippleSize: 120 }});",
+            f"D.oversizeArrival(M, '#pe-fr2-{idx}', {c2}, 1.28, {{ frames: 7 }});",
+            f"D.arcCursor(M, '#pe-cur-{idx}', {{ x: 840, y: 270 }}, {{ x: 390, y: 630 }}, {c1 + 10}, 14, {c2}, {{ rippleEl: '#pe-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.overlapGroup(M, '#pe-pr-{idx} .pe-tag-pill', {f0 + 16}, 6, {{ fromY: 36 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "app_pan_showcase":
         chips = "".join(f'<div class="pe-tag-pill" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
+        c1 = f0 + max(18, int(dur_f * 0.42))
         html_body = f"""
         <div class="sf-stage" id="wrap-{idx}">
+          {sparks}
           <div class="pe-mid-head" id="pe-mh-{idx}">{_esc(beat.headline)}</div>
-          <div class="pe-macro-frame pe-macro-dark" id="pe-pf-{idx}" data-ui="captured" style="width:{app_w}px;height:{img_h}px;">
-            <img class="sf-macro-img" id="pe-pi-{idx}" src="{shot_rel or ''}" alt="SafeTune profiles pan" />
+          <div class="sf-crop-card pe-crop-dark sf-sheen-host" id="pe-pf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{crop_src}" alt="SafeTune botones claros" />
+            <div class="sf-focus-ring" id="pe-pfr-{idx}" style="left:2%;top:44%;width:48%;height:26%;border-color:{accent};"></div>
+            <div class="sf-ripple" id="pe-prip-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-sheen" id="pe-psh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"pe-pcur-{idx}", accent)}
           </div>
           <div class="pe-tag-row" id="pe-tr-{idx}">{chips}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#pe-mh-{idx}', {f0}, 1.42, {{ frames: 9 }});",
-            f"D.squashLand(M, '#pe-pf-{idx}', {f0 + 4}, {{ dropY: -45, enterFrames: 8, squashX: 1.03, squashY: 0.96 }});",
-            f"M.kf('#pe-pi-{idx}', 'scale', [[{f0}, 1.48, 'cruise'], [{f1}, 1.62, 'cruise']]);",
-            f"M.kf('#pe-pi-{idx}', 'xPercent', [[{f0}, 12, 'cruise'], [{f1}, -12, 'softInOut']]);",
-            f"M.kf('#pe-pi-{idx}', 'yPercent', [[{f0}, 8, 'cruise'], [{f1}, -12, 'softInOut']]);",
-            f"D.overlapGroup(M, '#pe-tr-{idx} .pe-tag-pill', {f0 + 14}, 6, {{ fromY: 40, fromScale: 0.9 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.16, 0.055);",
+            f"D.oversizeArrival(M, '#pe-mh-{idx}', {f0}, 1.48, {{ frames: 8 }});",
+            f"D.squashLand(M, '#pe-pf-{idx}', {f0 + 3}, {{ dropY: -50, enterFrames: 8 }});",
+            f"M.kf('#pe-pf-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.05, 'cruise']]);",
+            _sheen_js(f"#pe-psh-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#pe-pfr-{idx}', {c1}, 1.25, {{ frames: 7 }});",
+            f"D.arcCursor(M, '#pe-pcur-{idx}', {{ x: 820, y: 180 }}, {{ x: 380, y: 450 }}, {f0 + 12}, 16, {c1}, {{ rippleEl: '#pe-prip-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.overlapGroup(M, '#pe-tr-{idx} .pe-tag-pill', {f0 + 14}, 5, {{ fromY: 36 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "rollback_shield_payoff":
         html_body = f"""
         <div class="sf-stage pe-light-scene" id="wrap-{idx}">
+          {sparks}
           <div class="pe-mid-head pe-ink-dark" id="pe-rh-{idx}">{_esc(beat.headline)}</div>
           <div class="pe-shield-box" id="pe-sh-{idx}" data-ui="1">
-            {_svg_shield(accent, 138)}
-            <div class="pe-undo-row" id="pe-ur-{idx}">
-              {_svg_undo("#111827", 48)}
-              <span>{_esc(beat.subtext)}</span>
-            </div>
+            {_svg_shield(accent, 148)}
+            <div class="pe-undo-row" id="pe-ur-{idx}">{_svg_undo("#111827", 50)}<span>{_esc(beat.subtext)}</span></div>
           </div>
           <div class="pe-proof-row" id="pe-pr-{idx}">
             <div class="pe-proof-chip" data-ui="1">✓ Copia automática</div>
-            <div class="pe-proof-chip" data-ui="1">✓ 1 clic para revertir</div>
+            <div class="pe-proof-chip" data-ui="1">✓ 1 clic para volver</div>
           </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#pe-rh-{idx}', {f0}, 1.45, {{ frames: 9 }});",
-            f"D.squashLand(M, '#pe-sh-{idx}', {f0 + 5}, {{ dropY: -70, enterFrames: 9 }});",
-            f"D.squashPress(M, '#pe-sh-{idx}', {f0 + 30}, {{ scaleX: 1.07, scaleY: 0.92, yDip: 6 }});",
-            f"D.overlapGroup(M, '#pe-pr-{idx} .pe-proof-chip', {f0 + 18}, 6, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 5, 0.25, 0.06);",
+            f"D.oversizeArrival(M, '#pe-rh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+            f"D.squashLand(M, '#pe-sh-{idx}', {f0 + 4}, {{ dropY: -80, enterFrames: 8 }});",
+            f"D.squashPress(M, '#pe-sh-{idx}', {f0 + 24}, {{ scaleX: 1.09, scaleY: 0.90, yDip: 8 }});",
+            f"D.overlapGroup(M, '#pe-pr-{idx} .pe-proof-chip', {f0 + 14}, 5, {{ fromY: 38 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.4, 0.11);",
         ]
 
     elif k == "editorial_cta":
-        click_f = max(f0 + 16, f1 - 24)
+        click_f = max(f0 + 14, f1 - 22)
         html_body = f"""
         <div class="sf-stage" id="wrap-{idx}">
+          {sparks}
           <div class="pe-cta-q" id="pe-cq-{idx}">{_esc(beat.headline)}</div>
           <div class="pe-cta-pill" id="pe-cpill-{idx}" data-ui="1">
             <span class="pe-dot-live" aria-hidden="true"></span>
             <span>{_esc(beat.badges[0] if beat.badges else plan.github_url)}</span>
           </div>
-          <div class="pe-cta-note" id="pe-cn-{idx}">Te leo en comentarios</div>
+          <div class="pe-cta-note" id="pe-cn-{idx}">{_esc(beat.subtext)}</div>
           {_svg_cursor(f"pe-ctacur-{idx}", accent)}
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#pe-cq-{idx}', {f0}, 1.48, {{ frames: 10 }});",
-            f"D.squashLand(M, '#pe-cpill-{idx}', {f0 + 8}, {{ dropY: 44, enterFrames: 8 }});",
-            f"D.anticipateLaunch(M, '#pe-cn-{idx}', {f0 + 16}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.52)} }}, {max(f0 + 10, click_f - 18)}, 16, {click_f}, {{ targetEl: '#pe-cpill-{idx}', hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 5, 0.25, 0.075);",
+            f"D.oversizeArrival(M, '#pe-cq-{idx}', {f0}, 1.55, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#pe-cpill-{idx}', {f0 + 6}, {{ dropY: 50, enterFrames: 8 }});",
+            f"D.anticipateLaunch(M, '#pe-cn-{idx}', {f0 + 12}, 0, 34, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursor(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.86)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#pe-cpill-{idx}', hideAt: {f1} }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
 
     # ==================================================================
@@ -284,8 +363,9 @@ def _build_beat_html_js(
     elif k == "lag_window_pain_sim":
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-hook-head" id="dp-hh-{idx}">{_esc(beat.headline)}</div>
-          <div class="dp-lag-win" id="dp-win-{idx}" data-ui="1" style="width:{int(w * 0.88)}px;">
+          <div class="dp-lag-win" id="dp-win-{idx}" data-ui="1" style="width:{int(w * 0.89)}px;">
             <div class="dp-win-bar">
               <div class="dp-dots"><span></span><span></span><span></span></div>
               <div class="dp-win-title">GrabadorPesado.exe (No responde)</div>
@@ -293,110 +373,106 @@ def _build_beat_html_js(
             <div class="dp-win-body">
               <div class="dp-spinner" id="dp-spin-{idx}" aria-hidden="true"></div>
               <div class="dp-metrics">
-                <div class="dp-m-box">
-                  <div class="dp-m-lbl">MEMORIA RAM</div>
-                  <div class="dp-m-val dp-red" id="dp-ram-{idx}">22%</div>
-                </div>
-                <div class="dp-m-box">
-                  <div class="dp-m-lbl">FPS DEL JUEGO</div>
-                  <div class="dp-m-val dp-amber" id="dp-fps-{idx}">60</div>
-                </div>
+                <div class="dp-m-box"><div class="dp-m-lbl">MEMORIA RAM</div><div class="dp-m-val dp-red" id="dp-ram-{idx}">22%</div></div>
+                <div class="dp-m-box"><div class="dp-m-lbl">FPS DEL JUEGO</div><div class="dp-m-val dp-amber" id="dp-fps-{idx}">60</div></div>
               </div>
-              <div class="dp-ram-track">
-                <div class="dp-ram-fill" id="dp-ramfill-{idx}"></div>
-              </div>
+              <div class="dp-ram-track"><div class="dp-ram-fill" id="dp-ramfill-{idx}"></div></div>
             </div>
           </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-hh-{idx}', {f0}, 1.5, {{ frames: 9 }});",
-            f"D.squashLand(M, '#dp-win-{idx}', {f0 + 4}, {{ dropY: -55, enterFrames: 8 }});",
-            f"M.kf('#dp-spin-{idx}', 'rotation', [[{f0}, 0, 'cruise'], [{f1}, 760, 'cruise']]);",
-            f"M.count('#dp-ram-{idx}', {{ from: 22, to: 88, at: {f0 + 8}, frames: {min(44, dur_f - 14)}, round: true, format: v => v + '%' }});",
-            f"M.count('#dp-fps-{idx}', {{ from: 60, to: 19, at: {f0 + 8}, frames: {min(44, dur_f - 14)}, round: true, format: v => String(v) }});",
-            f"M.kf('#dp-ramfill-{idx}', 'scaleX', [[{f0 + 8}, 0.22, 'cruise'], [{f0 + 52}, 0.89, 'softInOut']]);",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.2, 0.065);",
+            f"D.oversizeArrival(M, '#dp-hh-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#dp-win-{idx}', {f0 + 3}, {{ dropY: -60, enterFrames: 7 }});",
+            f"M.kf('#dp-spin-{idx}', 'rotation', [[{f0}, 0, 'cruise'], [{f1}, 960, 'cruise']]);",
+            f"M.count('#dp-ram-{idx}', {{ from: 22, to: 88, at: {f0 + 6}, frames: {min(36, dur_f - 12)}, round: true, format: v => v + '%' }});",
+            f"M.count('#dp-fps-{idx}', {{ from: 60, to: 19, at: {f0 + 6}, frames: {min(36, dur_f - 12)}, round: true, format: v => String(v) }});",
+            f"M.kf('#dp-ramfill-{idx}', 'scaleX', [[{f0 + 6}, 0.22, 'cruise'], [{f0 + 40}, 0.90, 'whip']]);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
 
     elif k == "app_full_hero_badge":
         badges = "".join(f'<div class="dp-badge" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-brand-head" id="dp-bh-{idx}">{_esc(beat.headline)}</div>
           <div class="dp-hero-sub" id="dp-bs-{idx}">{_esc(beat.subtext)}</div>
-          <div class="dp-app-shell" id="dp-app-{idx}" data-ui="captured" style="width:{app_w}px;">
-            <img class="sf-app-img" src="{shot_rel or ''}" alt="StreamLite real studio" />
+          <div class="dp-app-shell sf-sheen-host" id="dp-app-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-app-img" src="{shot_rel or ''}" alt="StreamLite" />
             <div class="dp-ram-pill" id="dp-rp-{idx}" data-ui="1">{_esc(beat.callout_label)}</div>
+            <div class="sf-sheen" id="dp-shn-{idx}" aria-hidden="true"></div>
           </div>
           <div class="dp-badge-row" id="dp-br-{idx}">{badges}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-bh-{idx}', {f0}, 1.56, {{ frames: 9 }});",
-            f"D.squashLand(M, '#dp-app-{idx}', {f0 + 4}, {{ dropY: 60, enterFrames: 8, squashX: 1.03, squashY: 0.96 }});",
-            f"M.kf('#dp-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.045, 'cruise']]);",
-            f"D.oversizeArrival(M, '#dp-rp-{idx}', {f0 + 14}, 1.75, {{ frames: 8 }});",
-            f"D.overlapGroup(M, '#dp-br-{idx} .dp-badge', {f0 + 18}, 5, {{ fromY: 32 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.18, 0.055);",
+            f"D.oversizeArrival(M, '#dp-bh-{idx}', {f0}, 1.62, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#dp-app-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 8 }});",
+            f"M.kf('#dp-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            _sheen_js(f"#dp-shn-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#dp-rp-{idx}', {f0 + 12}, 1.85, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.overlapGroup(M, '#dp-br-{idx} .dp-badge', {f0 + 15}, 4, {{ fromY: 36 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "highway_analogy_vs":
-        # Everyday metaphor inspired by SoftCraft Video 5: congested lane vs free lane
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-mid-head" id="dp-ah-{idx}">{_esc(beat.headline)}</div>
           <div class="dp-lanes" style="width:{int(w * 0.90)}px;">
             <div class="dp-lane dp-lane-bad" id="dp-lb-{idx}" data-ui="1">
               <div class="dp-lane-hdr"><span>OTROS PROGRAMAS</span><span class="dp-pill-stop">PAUSA</span></div>
-              <div class="dp-road">
-                <div class="dp-block b1"></div>
-                <div class="dp-block b2"></div>
-                <div class="dp-block b3"></div>
-                <div class="dp-gate">||</div>
-              </div>
+              <div class="dp-road"><div class="dp-block"></div><div class="dp-block b2"></div><div class="dp-block b3"></div><div class="dp-gate">||</div></div>
             </div>
             <div class="dp-lane dp-lane-good" id="dp-lg-{idx}" data-ui="1">
               <div class="dp-lane-hdr"><span>STREAMLITE</span><span class="dp-pill-go">SIN FRENOS</span></div>
-              <div class="dp-road">
-                <div class="dp-runner" id="dp-run-{idx}"></div>
-                <div class="dp-stream-line"></div>
-              </div>
+              <div class="dp-road"><div class="dp-runner" id="dp-run-{idx}"></div><div class="dp-stream-line"></div></div>
             </div>
           </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-ah-{idx}', {f0}, 1.44, {{ frames: 9 }});",
-            f"D.squashLand(M, '#dp-lb-{idx}', {f0 + 4}, {{ dropY: -45, enterFrames: 8 }});",
-            f"D.squashLand(M, '#dp-lg-{idx}', {f0 + 10}, {{ dropY: 45, enterFrames: 8 }});",
-            f"M.kf('#dp-run-{idx}', 'x', [[{f0 + 12}, 0, 'cruise'], [{f0 + 42}, {int(w * 0.72)}, 'softLand'], [{f0 + 44}, 0, 'cruise'], [{f1}, {int(w * 0.72)}, 'softLand']]);",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.2, 0.06);",
+            f"D.oversizeArrival(M, '#dp-ah-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+            f"D.squashLand(M, '#dp-lb-{idx}', {f0 + 4}, {{ dropY: -48, enterFrames: 7 }});",
+            f"D.squashLand(M, '#dp-lg-{idx}', {f0 + 8}, {{ dropY: 48, enterFrames: 7 }});",
+            f"M.kf('#dp-run-{idx}', 'x', [[{f0 + 10}, 0, 'cruise'], [{f0 + 36}, {int(w * 0.72)}, 'whip'], [{f0 + 38}, 0, 'cruise'], [{f0 + 68}, {int(w * 0.72)}, 'whip'], [{f0 + 70}, 0, 'cruise'], [{f1}, {int(w * 0.72)}, 'whip']]);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
 
     elif k == "app_macro_zoom_click":
-        tx, ty = _safe_pan_percents(beat.zoom_focus_x, beat.zoom_focus_y, beat.zoom_scale)
-        click_f = f0 + max(30, int(dur_f * 0.56))
+        c1 = f0 + max(18, int(dur_f * 0.40))
+        c2 = f0 + max(32, int(dur_f * 0.72))
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-mid-head" id="dp-mh-{idx}">{_esc(beat.headline)}</div>
-          <div class="pe-macro-frame dp-macro-frame" id="dp-mf-{idx}" data-ui="captured" style="width:{app_w}px;height:{img_h}px;">
-            <img class="sf-macro-img" id="dp-mi-{idx}" src="{shot_rel or ''}" alt="StreamLite mixer and controls zoom" />
-            <div class="sf-callout-pill dp-pill-orange" id="dp-cp-{idx}" data-ui="1">{_esc(beat.callout_label)}</div>
-            <div class="sf-ripple" id="dp-rip-{idx}" style="border-color:{sec};" aria-hidden="true"></div>
+          <div class="sf-crop-card dp-crop-card sf-sheen-host" id="dp-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{crop_src}" alt="StreamLite controles reales" />
+            <div class="sf-focus-ring" id="dp-fr1-{idx}" style="left:1%;top:10%;width:40%;height:84%;border-color:{sec};"></div>
+            <div class="sf-focus-ring" id="dp-fr2-{idx}" style="left:76%;top:22%;width:22%;height:15%;border-color:{accent};"></div>
+            <div class="sf-ripple" id="dp-rip1-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-ripple" id="dp-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-sheen" id="dp-msh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"dp-cur-{idx}", sec)}
           </div>
-          {_svg_cursor(f"dp-cur-{idx}", sec)}
+          <div class="dp-badge-row" id="dp-br2-{idx}">
+            <div class="dp-badge" data-ui="1">Audio en vivo</div>
+            <div class="dp-badge" data-ui="1">Iniciar Grabación</div>
+          </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-mh-{idx}', {f0}, 1.44, {{ frames: 9 }});",
-            f"D.squashLand(M, '#dp-mf-{idx}', {f0 + 4}, {{ dropY: 50, enterFrames: 8 }});",
-            f"M.kf('#dp-mi-{idx}', 'scale', [[{f0 + 4}, 1.02, 'cruise'], [{f0 + 28}, {beat.zoom_scale:.2f}, 'softLand'], [{f1}, {beat.zoom_scale + 0.08:.2f}, 'cruise']]);",
-            f"M.kf('#dp-mi-{idx}', 'xPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 28}, {tx:.1f}, 'softLand']]);",
-            f"M.kf('#dp-mi-{idx}', 'yPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 28}, {ty:.1f}, 'softLand']]);",
-            f"D.anticipateLaunch(M, '#dp-cp-{idx}', {f0 + 24}, 60, 0, {{ mode: 'enter', launchFrames: 9 }});",
-            f"D.arcCursor(M, '#dp-cur-{idx}', {{ x: {int(w * 0.22)}, y: {int(h * 0.66)} }}, {{ x: {int(w * 0.72)}, y: {int(h * 0.46)} }}, {f0 + 26}, 16, {click_f}, {{ targetEl: '#dp-cp-{idx}', rippleEl: '#dp-rip-{idx}', rippleSize: 130, hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.16, 0.055);",
+            f"D.oversizeArrival(M, '#dp-mh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+            f"D.squashLand(M, '#dp-mf-{idx}', {f0 + 4}, {{ dropY: 60, enterFrames: 8 }});",
+            _sheen_js(f"#dp-msh-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#dp-fr1-{idx}', {c1}, 1.25, {{ frames: 7, hideAt: {c2 - 2} }});",
+            f"D.arcCursor(M, '#dp-cur-{idx}', {{ x: 800, y: 80 }}, {{ x: 240, y: 175 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#dp-rip1-{idx}', rippleSize: 110 }});",
+            f"D.oversizeArrival(M, '#dp-fr2-{idx}', {c2}, 1.35, {{ frames: 7 }});",
+            f"D.arcCursor(M, '#dp-cur-{idx}', {{ x: 240, y: 175 }}, {{ x: 865, y: 105 }}, {c1 + 8}, 14, {c2}, {{ rippleEl: '#dp-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.overlapGroup(M, '#dp-br2-{idx} .dp-badge', {f0 + 16}, 5, {{ fromY: 36 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "app_live_demo_chips":
@@ -410,19 +486,22 @@ def _build_beat_html_js(
             media_inner = f'<img class="sf-app-img" src="{shot_rel or ""}" alt="StreamLite demo" />'
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-mid-head" id="dp-lh-{idx}">{_esc(beat.headline)}</div>
-          <div class="dp-app-shell" id="dp-la-{idx}" data-ui="captured" style="width:{app_w}px;">
+          <div class="dp-app-shell sf-sheen-host" id="dp-la-{idx}" data-ui="captured" style="width:{app_w}px;">
             {media_inner}
+            <div class="sf-sheen" id="dp-lsh-{idx}" aria-hidden="true"></div>
           </div>
           <div class="dp-badge-row" id="dp-lc-{idx}">{chips}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-lh-{idx}', {f0}, 1.44, {{ frames: 9 }});",
-            f"D.squashLand(M, '#dp-la-{idx}', {f0 + 4}, {{ dropY: -45, enterFrames: 8 }});",
-            f"M.kf('#dp-la-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.05, 'cruise']]);",
-            f"D.overlapGroup(M, '#dp-lc-{idx} .dp-badge', {f0 + 14}, 5, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.16, 0.055);",
+            f"D.oversizeArrival(M, '#dp-lh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+            f"D.squashLand(M, '#dp-la-{idx}', {f0 + 3}, {{ dropY: -48, enterFrames: 8 }});",
+            f"M.kf('#dp-la-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            _sheen_js(f"#dp-lsh-{idx}", f0 + 8, f1),
+            f"D.overlapGroup(M, '#dp-lc-{idx} .dp-badge', {f0 + 12}, 4, {{ fromY: 36 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
         if demo_frames:
             n_df = len(demo_frames)
@@ -432,7 +511,7 @@ def _build_beat_html_js(
                   var n = {n_df}, startF = {f0}, endF = {f1}, lastIdx = -1;
                   if (!n) return;
                   window.__customRenderers.push(function(t, fr) {{
-                    var fi = Math.max(0, Math.min(n - 1, Math.floor(((fr - startF) / Math.max(1, endF - startF)) * (n * 1.35)) % n));
+                    var fi = Math.max(0, Math.min(n - 1, Math.floor(((fr - startF) / Math.max(1, endF - startF)) * (n * 1.4)) % n));
                     if (fi !== lastIdx) {{
                       if (lastIdx >= 0 && imgs[lastIdx]) imgs[lastIdx].style.display = 'none';
                       if (imgs[fi]) imgs[fi].style.display = 'block';
@@ -443,9 +522,10 @@ def _build_beat_html_js(
             )
 
     elif k == "gamer_cta":
-        click_f = max(f0 + 16, f1 - 24)
+        click_f = max(f0 + 14, f1 - 22)
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {sparks}
           <div class="dp-cta-q" id="dp-cq-{idx}">{_esc(beat.headline)}</div>
           <div class="dp-cta-btn" id="dp-cb-{idx}" data-ui="1">{_esc(beat.badges[0] if beat.badges else plan.github_url)}</div>
           <div class="dp-cta-sub" id="dp-cs-{idx}">{_esc(beat.subtext)}</div>
@@ -453,21 +533,22 @@ def _build_beat_html_js(
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#dp-cq-{idx}', {f0}, 1.52, {{ frames: 10 }});",
-            f"D.squashLand(M, '#dp-cb-{idx}', {f0 + 8}, {{ dropY: 45, enterFrames: 8 }});",
-            f"D.anticipateLaunch(M, '#dp-cs-{idx}', {f0 + 14}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#dp-cc-{idx}', {{ x: {int(w * 0.84)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.52)} }}, {max(f0 + 10, click_f - 18)}, 16, {click_f}, {{ targetEl: '#dp-cb-{idx}', hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 5, 0.25, 0.075);",
+            f"D.oversizeArrival(M, '#dp-cq-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#dp-cb-{idx}', {f0 + 6}, {{ dropY: 48, enterFrames: 8 }});",
+            f"D.anticipateLaunch(M, '#dp-cs-{idx}', {f0 + 12}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursor(M, '#dp-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#dp-cb-{idx}', hideAt: {f1} }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
 
     # ==================================================================
-    # FORMAT C: joya_interactiva (ClipCut)
+    # FORMAT C: joya_interactiva (ClipCut) — surgical Pillow crops + 2 clicks!
     # ==================================================================
     elif k == "chat_error_pain_hook":
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
+          {sparks}
           <div class="ji-hook-head" id="ji-hh-{idx}">{_esc(beat.headline)}</div>
-          <div class="ji-chat-card" id="ji-cc-{idx}" data-ui="1" style="width:{int(w * 0.88)}px;">
+          <div class="ji-chat-card" id="ji-cc-{idx}" data-ui="1" style="width:{int(w * 0.89)}px;">
             <div class="ji-file-row">
               <div class="ji-file-ico">MP4</div>
               <div class="ji-file-meta">
@@ -475,91 +556,121 @@ def _build_beat_html_js(
                 <div class="ji-file-sz">48.2 MB</div>
               </div>
             </div>
-            <div class="ji-err-banner" id="ji-eb-{idx}">
-              ✕ Tu archivo es demasiado grande · Límite 10 MB
-            </div>
+            <div class="ji-err-banner" id="ji-eb-{idx}">✕ Demasiado pesado · Límite 10 MB</div>
           </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-hh-{idx}', {f0}, 1.48, {{ frames: 9 }});",
-            f"D.squashLand(M, '#ji-cc-{idx}', {f0 + 4}, {{ dropY: -55, enterFrames: 8 }});",
-            f"D.oversizeArrival(M, '#ji-eb-{idx}', {f0 + 18}, 1.45, {{ frames: 7 }});",
-            f"M.kf('#ji-cc-{idx}', 'x', [[{f0 + 20}, 0, 'cruise'], [{f0 + 22}, -16, 'cruise'], [{f0 + 24}, 16, 'cruise'], [{f0 + 26}, -10, 'cruise'], [{f0 + 28}, 0, 'softLand']]);",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.2, 0.06);",
+            f"D.oversizeArrival(M, '#ji-hh-{idx}', {f0}, 1.6, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-cc-{idx}', {f0 + 3}, {{ dropY: -65, enterFrames: 7 }});",
+            f"D.oversizeArrival(M, '#ji-eb-{idx}', {f0 + 13}, 1.55, {{ frames: 6, ease: 'crashIn' }});",
+            f"M.kf('#ji-cc-{idx}', 'x', [[{f0 + 16}, 0, 'cruise'], [{f0 + 18}, -22, 'cruise'], [{f0 + 20}, 22, 'cruise'], [{f0 + 22}, -14, 'cruise'], [{f0 + 24}, 10, 'cruise'], [{f0 + 26}, 0, 'softLand']]);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.4, 0.11);",
         ]
 
     elif k == "app_full_hero_stamps":
         stamps = "".join(f'<div class="ji-stamp-chip" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
+          {sparks}
           <div class="ji-brand-head" id="ji-bh-{idx}">{_esc(beat.headline)}</div>
           <div class="ji-sub-head" id="ji-sh-{idx}">{_esc(beat.subtext)}</div>
-          <div class="ji-app-shell" id="ji-app-{idx}" data-ui="captured" style="width:{app_w}px;">
-            <img class="sf-app-img" src="{shot_rel or ''}" alt="ClipCut real interface" />
+          <div class="ji-app-shell sf-sheen-host" id="ji-app-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-app-img" src="{shot_rel or ''}" alt="ClipCut" />
+            <div class="sf-sheen" id="ji-shn-{idx}" aria-hidden="true"></div>
           </div>
           <div class="ji-stamp-row" id="ji-sr-{idx}">{stamps}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-bh-{idx}', {f0}, 1.56, {{ frames: 9 }});",
-            f"D.squashLand(M, '#ji-app-{idx}', {f0 + 4}, {{ dropY: 60, enterFrames: 8, squashX: 1.03, squashY: 0.96 }});",
-            f"M.kf('#ji-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.045, 'cruise']]);",
-            f"D.overlapGroup(M, '#ji-sr-{idx} .ji-stamp-chip', {f0 + 16}, 5, {{ fromY: 36, tiltDeg: 2.5 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.18, 0.055);",
+            f"D.oversizeArrival(M, '#ji-bh-{idx}', {f0}, 1.65, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-app-{idx}', {f0 + 4}, {{ dropY: 75, enterFrames: 8 }});",
+            f"M.kf('#ji-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            _sheen_js(f"#ji-shn-{idx}", f0 + 8, f1),
+            f"D.overlapGroup(M, '#ji-sr-{idx} .ji-stamp-chip', {f0 + 14}, 4, {{ fromY: 42, tiltDeg: 3.0 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "app_macro_click_stamp":
-        tx, ty = _safe_pan_percents(beat.zoom_focus_x, beat.zoom_focus_y, beat.zoom_scale)
-        click_f = f0 + max(28, int(dur_f * 0.50))
-        stamp_f = click_f + 10
+        # EXACT Pillow crop of PRESET DE EXPORTACIÓN (100% readable, zero clipping!)
+        # Real coordinates inside crop_presets.png:
+        #   Discord <10 MB  -> left:50% top:12% width:48% height:21%  (center ~74%, 22%)
+        #   WhatsApp <25 MB -> left:2%  top:35% width:47% height:21%  (center ~25%, 46%)
+        c1 = f0 + max(18, int(dur_f * 0.36))
+        c2 = f0 + max(34, int(dur_f * 0.62))
+        stamp_f = c2 + 8
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
+          {sparks}
           <div class="ji-mid-head" id="ji-mh-{idx}">{_esc(beat.headline)}</div>
-          <div class="pe-macro-frame ji-macro-frame" id="ji-mf-{idx}" data-ui="captured" style="width:{app_w}px;height:{img_h}px;">
-            <img class="sf-macro-img" id="ji-mi-{idx}" src="{shot_rel or ''}" alt="ClipCut Discord 10MB zoom" />
-            <div class="ji-listo-stamp" id="ji-st-{idx}" data-ui="1">
-              {_svg_check("#22C55E", 48)}
-              <span>{_esc(beat.stamp_text or "LISTO")}</span>
-            </div>
-            <div class="sf-ripple" id="ji-rip-{idx}" style="border-color:{sec};" aria-hidden="true"></div>
+          <div class="sf-crop-card ji-crop-card sf-sheen-host" id="ji-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{crop_src}" alt="ClipCut Presets de Exportación" />
+            <div class="sf-focus-ring" id="ji-fr1-{idx}" style="left:50%;top:12%;width:48%;height:21%;border-color:{sec};"></div>
+            <div class="sf-focus-ring" id="ji-fr2-{idx}" style="left:2%;top:35%;width:47%;height:21%;border-color:{accent};"></div>
+            <div class="sf-ripple" id="ji-rip1-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-ripple" id="ji-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-sheen" id="ji-msh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"ji-cur-{idx}", accent)}
           </div>
-          {_svg_cursor(f"ji-cur-{idx}", accent)}
+          <div class="ji-compress-bar" id="ji-cbar-{idx}" data-ui="1" style="width:{int(w * 0.86)}px;">
+            <div class="ji-cb-top"><span>48.2 MB</span><span class="ji-cb-ok" id="ji-cval-{idx}">9.5 MB</span></div>
+            <div class="ji-cb-track"><div class="ji-cb-fill" id="ji-cfill-{idx}"></div></div>
+          </div>
+          <div class="ji-listo-stamp" id="ji-st-{idx}" data-ui="1">
+            {_svg_check("#22C55E", 50)}
+            <span>{_esc(beat.stamp_text or "LISTO (9.5 MB)")}</span>
+          </div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-mh-{idx}', {f0}, 1.44, {{ frames: 9 }});",
-            f"D.squashLand(M, '#ji-mf-{idx}', {f0 + 4}, {{ dropY: 50, enterFrames: 8 }});",
-            f"M.kf('#ji-mi-{idx}', 'scale', [[{f0 + 4}, 1.02, 'cruise'], [{f0 + 26}, {beat.zoom_scale:.2f}, 'softLand'], [{f1}, {beat.zoom_scale + 0.06:.2f}, 'cruise']]);",
-            f"M.kf('#ji-mi-{idx}', 'xPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 26}, {tx:.1f}, 'softLand']]);",
-            f"M.kf('#ji-mi-{idx}', 'yPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 26}, {ty:.1f}, 'softLand']]);",
-            f"D.arcCursor(M, '#ji-cur-{idx}', {{ x: {int(w * 0.25)}, y: {int(h * 0.65)} }}, {{ x: {int(w * 0.66)}, y: {int(h * 0.44)} }}, {f0 + 18}, 16, {click_f}, {{ rippleEl: '#ji-rip-{idx}', rippleSize: 135, hideAt: {f1} }});",
-            f"D.oversizeArrival(M, '#ji-st-{idx}', {stamp_f}, 2.15, {{ frames: 9, fromRotation: -14, ease: 'crashIn' }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.16, 0.055);",
+            f"D.oversizeArrival(M, '#ji-mh-{idx}', {f0}, 1.52, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-mf-{idx}', {f0 + 3}, {{ dropY: 55, enterFrames: 7 }});",
+            _sheen_js(f"#ji-msh-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#ji-fr1-{idx}', {c1}, 1.32, {{ frames: 6, hideAt: {c2 - 2} }});",
+            f"D.arcCursor(M, '#ji-cur-{idx}', {{ x: 180, y: 520 }}, {{ x: 745, y: 150 }}, {f0 + 9}, 13, {c1}, {{ rippleEl: '#ji-rip1-{idx}', rippleSize: 120 }});",
+            f"D.oversizeArrival(M, '#ji-fr2-{idx}', {c2}, 1.32, {{ frames: 6 }});",
+            f"D.arcCursor(M, '#ji-cur-{idx}', {{ x: 745, y: 150 }}, {{ x: 260, y: 310 }}, {c1 + 7}, 13, {c2}, {{ rippleEl: '#ji-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.squashLand(M, '#ji-cbar-{idx}', {c1 + 2}, {{ dropY: 36, enterFrames: 7 }});",
+            f"M.kf('#ji-cfill-{idx}', 'scaleX', [[{c1 + 4}, 0.08, 'cruise'], [{stamp_f}, 1.0, 'whip']]);",
+            f"M.count('#ji-cval-{idx}', {{ from: 48, to: 9, at: {c1 + 4}, frames: {max(12, stamp_f - (c1 + 4))}, round: true, format: v => v + '.5 MB' }});",
+            f"D.oversizeArrival(M, '#ji-st-{idx}', {stamp_f}, 2.2, {{ frames: 8, fromRotation: -12, ease: 'crashIn' }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
 
     elif k == "app_macro_reels_trick":
-        tx, ty = _safe_pan_percents(beat.zoom_focus_x, beat.zoom_focus_y, beat.zoom_scale)
+        # EXACT Pillow crop of TRANSFORMACIÓN Y AUDIO PRO (100% readable!)
+        # Real buttons inside crop_transform.png:
+        #   9:16 -> left:43% top:16% width:16% height:10%  (center ~51%, 21%)
+        #   2x   -> left:57% top:26% width:14% height:10%  (center ~64%, 31%)
+        c1 = f0 + max(18, int(dur_f * 0.38))
+        c2 = f0 + max(36, int(dur_f * 0.68))
         chips = "".join(f'<div class="ji-trick-pill" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:2])
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
+          {sparks}
           <div class="ji-mid-head" id="ji-rh-{idx}">{_esc(beat.headline)}</div>
-          <div class="pe-macro-frame ji-macro-frame" id="ji-rf-{idx}" data-ui="captured" style="width:{app_w}px;height:{img_h}px;">
-            <img class="sf-macro-img" id="ji-ri-{idx}" src="{shot_rel or ''}" alt="ClipCut 9:16 zoom" />
-            <div class="sf-callout-pill ji-pill-blue" id="ji-rp-{idx}" data-ui="1">{_esc(beat.callout_label)}</div>
+          <div class="sf-crop-card ji-crop-card sf-sheen-host" id="ji-rf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{crop_src}" alt="ClipCut Transformación y Audio Pro" />
+            <div class="sf-focus-ring" id="ji-rfr1-{idx}" style="left:41%;top:15%;width:18%;height:11%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="ji-rfr2-{idx}" style="left:55%;top:25%;width:15%;height:11%;border-color:{sec};"></div>
+            <div class="sf-ripple" id="ji-rrip1-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="ji-rrip2-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-sheen" id="ji-rsh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"ji-rcur-{idx}", accent)}
           </div>
           <div class="ji-trick-row" id="ji-tr-{idx}">{chips}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-rh-{idx}', {f0}, 1.44, {{ frames: 9 }});",
-            f"D.squashLand(M, '#ji-rf-{idx}', {f0 + 4}, {{ dropY: -45, enterFrames: 8 }});",
-            f"M.kf('#ji-ri-{idx}', 'scale', [[{f0 + 4}, 1.05, 'cruise'], [{f0 + 28}, {beat.zoom_scale:.2f}, 'softLand'], [{f1}, {beat.zoom_scale + 0.08:.2f}, 'cruise']]);",
-            f"M.kf('#ji-ri-{idx}', 'xPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 28}, {tx:.1f}, 'softLand']]);",
-            f"M.kf('#ji-ri-{idx}', 'yPercent', [[{f0 + 4}, 0, 'cruise'], [{f0 + 28}, {ty:.1f}, 'softLand']]);",
-            f"D.anticipateLaunch(M, '#ji-rp-{idx}', {f0 + 24}, -60, 0, {{ mode: 'enter', launchFrames: 9 }});",
-            f"D.overlapGroup(M, '#ji-tr-{idx} .ji-trick-pill', {f0 + 18}, 6, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.16, 0.055);",
+            f"D.oversizeArrival(M, '#ji-rh-{idx}', {f0}, 1.52, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-rf-{idx}', {f0 + 3}, {{ dropY: -50, enterFrames: 8 }});",
+            _sheen_js(f"#ji-rsh-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#ji-rfr1-{idx}', {c1}, 1.35, {{ frames: 6, hideAt: {c2 - 2} }});",
+            f"D.arcCursor(M, '#ji-rcur-{idx}', {{ x: 180, y: 500 }}, {{ x: 515, y: 150 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#ji-rrip1-{idx}', rippleSize: 115 }});",
+            f"D.oversizeArrival(M, '#ji-rfr2-{idx}', {c2}, 1.35, {{ frames: 6 }});",
+            f"D.arcCursor(M, '#ji-rcur-{idx}', {{ x: 515, y: 150 }}, {{ x: 640, y: 225 }}, {c1 + 8}, 12, {c2}, {{ rippleEl: '#ji-rrip2-{idx}', rippleSize: 115, hideAt: {f1} }});",
+            f"D.overlapGroup(M, '#ji-tr-{idx} .ji-trick-pill', {f0 + 14}, 6, {{ fromY: 36, tiltDeg: 2.2 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
 
     elif k == "ojo_honest_caveat":
@@ -569,29 +680,26 @@ def _build_beat_html_js(
         )
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
-          <div class="ji-ojo-head" id="ji-oh-{idx}">
-            {_svg_warn("#FACC15", 76)}
-            <span>{_esc(beat.headline)}</span>
-          </div>
-          <div class="ji-ojo-card" id="ji-oc-{idx}" data-ui="1" style="width:{int(w * 0.88)}px;">
-            {items}
-          </div>
+          {sparks}
+          <div class="ji-ojo-head" id="ji-oh-{idx}">{_svg_warn("#FACC15", 80)}<span>{_esc(beat.headline)}</span></div>
+          <div class="ji-ojo-card" id="ji-oc-{idx}" data-ui="1" style="width:{int(w * 0.88)}px;">{items}</div>
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-oh-{idx}', {f0}, 1.56, {{ frames: 9 }});",
-            f"D.squashLand(M, '#ji-oc-{idx}', {f0 + 5}, {{ dropY: 50, enterFrames: 8 }});",
-            f"D.overlapGroup(M, '#ji-oc-{idx} .ji-ojo-item', {f0 + 12}, 7, {{ fromX: -45, fromY: 0 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 4, 0.2, 0.06);",
+            f"D.oversizeArrival(M, '#ji-oh-{idx}', {f0}, 1.65, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-oc-{idx}', {f0 + 4}, {{ dropY: 55, enterFrames: 8 }});",
+            f"D.overlapGroup(M, '#ji-oc-{idx} .ji-ojo-item', {f0 + 10}, 6, {{ fromX: -60, fromY: 0 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
 
     else:  # joya_cta
-        click_f = max(f0 + 16, f1 - 24)
+        click_f = max(f0 + 14, f1 - 22)
         html_body = f"""
         <div class="sf-stage ji-stage" id="wrap-{idx}">
+          {sparks}
           <div class="ji-cta-q" id="ji-cq-{idx}">{_esc(beat.headline)}</div>
           <div class="ji-cta-pill" id="ji-cp-{idx}" data-ui="1">
-            {_svg_check(sec, 42)}
+            {_svg_check(sec, 46)}
             <span>{_esc(beat.badges[0] if beat.badges else plan.github_url)}</span>
           </div>
           <div class="ji-cta-sub" id="ji-cs-{idx}">{_esc(beat.subtext)}</div>
@@ -599,11 +707,11 @@ def _build_beat_html_js(
         </div>
         """
         js += [
-            f"D.oversizeArrival(M, '#ji-cq-{idx}', {f0}, 1.46, {{ frames: 10 }});",
-            f"D.squashLand(M, '#ji-cp-{idx}', {f0 + 8}, {{ dropY: 44, enterFrames: 8 }});",
-            f"D.anticipateLaunch(M, '#ji-cs-{idx}', {f0 + 15}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#ji-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.52)} }}, {max(f0 + 10, click_f - 18)}, 16, {click_f}, {{ targetEl: '#ji-cp-{idx}', hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 2, 5, 0.25, 0.075);",
+            f"D.oversizeArrival(M, '#ji-cq-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ji-cp-{idx}', {f0 + 6}, {{ dropY: 48, enterFrames: 8 }});",
+            f"D.anticipateLaunch(M, '#ji-cs-{idx}', {f0 + 12}, 0, 32, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursor(M, '#ji-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#ji-cp-{idx}', hideAt: {f1} }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
 
     scene_html = (
@@ -621,8 +729,8 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
         #subtitle-layer { position:absolute; left:6%; right:6%; top:76%; display:flex; justify-content:center; z-index:50; pointer-events:none; }
         #subtitle-box { font-size:50px; font-weight:900; line-height:1.18; letter-spacing:-0.025em; text-align:center; padding:10px 22px; color:#FFFFFF; }
         #subtitle-box.light-mode { color:#111827; }
-        .sw { display:inline-block; margin:0 0.13em; }
-        .sw-active { color:#10B981; transform:scale(1.08); }
+        .sw { display:inline-block; margin:0 0.14em; }
+        .sw-active { color:#10B981; transform:scale(1.10); }
         """
     elif style == "dolor_a_prueba":
         bg = "background: #08090E;"
@@ -632,13 +740,13 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
         .sw { display:inline-block; margin:0 0.18em; }
         .sw-active { color:#FF9F1C; transform:scale(1.08); }
         """
-    else:  # joya_interactiva
+    else:
         bg = "background: #0C101C;"
         sub_css = """
-        #subtitle-layer { position:absolute; left:6%; right:6%; top:76%; display:flex; justify-content:center; z-index:50; pointer-events:none; }
-        #subtitle-box { font-size:44px; font-weight:800; line-height:1.22; letter-spacing:-0.015em; text-align:center; padding:14px 28px; border-radius:22px; background:rgba(15,23,42,0.86); border:2.5px solid rgba(56,189,248,0.45); color:#F8FAFC; box-shadow:0 16px 36px rgba(0,0,0,0.45); }
+        #subtitle-layer { position:absolute; left:6%; right:6%; top:77%; display:flex; justify-content:center; z-index:50; pointer-events:none; }
+        #subtitle-box { font-size:44px; font-weight:800; line-height:1.22; letter-spacing:-0.015em; text-align:center; padding:14px 28px; border-radius:22px; background:rgba(15,23,42,0.88); border:2.5px solid rgba(56,189,248,0.5); color:#F8FAFC; box-shadow:0 16px 36px rgba(0,0,0,0.45); }
         .sw { display:inline-block; margin:0 0.1em; padding:2px 8px; border-radius:10px; }
-        .sw-active { background:#38BDF8; color:#090D16; font-weight:900; transform:scale(1.06); }
+        .sw-active { background:#38BDF8; color:#090D16; font-weight:900; transform:scale(1.07); }
         """
 
     return f"""
@@ -648,57 +756,60 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .scene {{ position:absolute; inset:0; overflow:hidden; }}
     .scene-dark {{ background:#090D0C; }}
     .scene-light {{ background:#F8F7F2; color:#111827; background-image: linear-gradient(to right, rgba(17,24,39,0.06) 1.5px, transparent 1.5px), linear-gradient(to bottom, rgba(17,24,39,0.06) 1.5px, transparent 1.5px); background-size:54px 54px; }}
-    .sf-stage {{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 32px {int(h * 0.25)}px 32px; gap:30px; }}
-    .sf-app-img, .demo-seq-img {{ display:block; width:100%; height:auto; border-radius:18px; }}
-    .sf-macro-img {{ display:block; width:100%; height:100%; object-fit:cover; transform-origin:center center; }}
-    .sf-cursor {{ position:absolute; left:0; top:0; z-index:45; pointer-events:none; filter:drop-shadow(0 10px 18px rgba(0,0,0,0.45)); }}
+    .sf-stage {{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:70px 30px {int(h * 0.24)}px 30px; gap:26px; }}
+    .sf-app-img, .sf-crop-img, .demo-seq-img {{ display:block; width:100%; height:auto; border-radius:18px; }}
+    .sf-spark {{ position:absolute; border-radius:5px; pointer-events:none; z-index:1; }}
+    .sf-sheen-host {{ position:relative; overflow:hidden; }}
+    .sf-sheen {{ position:absolute; top:-40%; left:0; width:260px; height:180%; background:linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%); pointer-events:none; z-index:15; transform:skewX(-18deg); }}
+    .sf-crop-card {{ position:relative; border-radius:26px; border:4.5px solid #38BDF8; background:#0F1117; overflow:hidden; box-shadow:0 28px 64px rgba(0,0,0,0.45); z-index:5; }}
+    .sf-focus-ring {{ position:absolute; border:5px solid {accent}; border-radius:14px; box-shadow:0 0 28px rgba(56,189,248,0.65); pointer-events:none; z-index:20; }}
+    .sf-cursor {{ position:absolute; left:0; top:0; z-index:45; pointer-events:none; filter:drop-shadow(0 10px 18px rgba(0,0,0,0.5)); }}
     .sf-ripple {{ position:absolute; border-radius:50%; border:6px solid {accent}; pointer-events:none; z-index:35; }}
-    .sf-callout-pill {{ position:absolute; left:24px; bottom:24px; z-index:20; padding:14px 28px; border-radius:18px; font-size:32px; font-weight:900; border:3.5px solid #0B0D12; box-shadow:0 14px 32px rgba(0,0,0,0.35); }}
+    .sf-pill-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:5; }}
 
     /* ---- Formato A: pulso_editorial ---- */
     .pe-split-wrap {{ position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:linear-gradient(170deg, #F8F7F2 0%, #EFECE1 41%, #091310 41.2%, #0B1914 100%); padding:120px 56px 460px 56px; gap:110px; }}
-    .pe-card-pain {{ background:#FFFFFF; color:#111827; border:4px solid #111827; border-radius:28px; padding:34px 40px; width:880px; box-shadow:0 22px 44px rgba(17,24,39,0.16); display:flex; flex-direction:column; gap:18px; }}
+    .pe-card-pain {{ background:#FFFFFF; color:#111827; border:4px solid #111827; border-radius:28px; padding:34px 40px; width:880px; box-shadow:0 22px 44px rgba(17,24,39,0.16); display:flex; flex-direction:column; gap:18px; z-index:5; }}
     .pe-alert-tag {{ font-size:30px; font-weight:900; color:#F43F5E; }}
     .pe-pain-title {{ font-size:52px; font-weight:900; line-height:1.05; letter-spacing:-0.03em; }}
     .pe-bar-track {{ width:100%; height:26px; background:#E5E7EB; border-radius:999px; overflow:hidden; border:2.5px solid #111827; }}
     .pe-bar-red {{ width:100%; height:100%; background:#F43F5E; transform-origin:left center; }}
-    .pe-clean-title {{ font-size:66px; font-weight:900; color:#FFFFFF; text-align:center; line-height:1.04; letter-spacing:-0.03em; }}
+    .pe-clean-title {{ font-size:66px; font-weight:900; color:#FFFFFF; text-align:center; line-height:1.04; letter-spacing:-0.03em; z-index:5; }}
     .c-emerald {{ color:#10B981; }}
-    .pe-hero-head {{ font-size:94px; font-weight:900; letter-spacing:-0.04em; line-height:0.95; }}
-    .pe-hero-sub {{ font-size:36px; font-weight:700; color:#A7F3D0; }}
-    .pe-mid-head {{ font-size:64px; font-weight:900; letter-spacing:-0.03em; text-align:center; line-height:1.04; color:#FFFFFF; }}
+    .pe-hero-head {{ font-size:94px; font-weight:900; letter-spacing:-0.04em; line-height:0.95; z-index:5; }}
+    .pe-hero-sub {{ font-size:36px; font-weight:700; color:#A7F3D0; z-index:5; }}
+    .pe-mid-head {{ font-size:62px; font-weight:900; letter-spacing:-0.03em; text-align:center; line-height:1.04; color:#FFFFFF; z-index:5; }}
     .pe-ink-dark {{ color:#111827; }}
-    .pe-flash-word {{ font-size:108px; font-weight:900; letter-spacing:-0.045em; color:#111827; line-height:0.92; text-align:center; }}
-    .pe-flash-sub {{ font-size:40px; font-weight:800; color:#10B981; text-align:center; }}
-    .pe-app-shell {{ border-radius:24px; border:3px solid rgba(16,185,129,0.55); padding:10px; background:#0F1412; box-shadow:0 28px 64px rgba(16,185,129,0.18); }}
-    .pe-macro-frame {{ position:relative; border-radius:28px; border:4.5px solid #111827; overflow:hidden; background:#0E1211; box-shadow:0 28px 56px rgba(17,24,39,0.28); }}
-    .pe-macro-dark {{ border-color:rgba(16,185,129,0.55); box-shadow:0 28px 56px rgba(16,185,129,0.16); }}
-    .pe-pill-emerald {{ background:#10B981; color:#06130E; }}
-    .pe-chip-row, .pe-tag-row, .pe-proof-row {{ display:flex; flex-wrap:wrap; gap:18px; justify-content:center; }}
-    .pe-chip {{ background:#111E19; border:2.5px solid #10B981; color:#ECFDF5; font-size:30px; font-weight:800; padding:14px 28px; border-radius:999px; }}
-    .pe-tag-pill {{ background:#10B981; color:#06130E; font-size:30px; font-weight:900; padding:14px 28px; border-radius:16px; }}
-    .pe-shield-box {{ background:#FFFFFF; color:#111827; border:4.5px solid #111827; border-radius:36px; padding:54px 74px; display:flex; flex-direction:column; align-items:center; gap:28px; box-shadow:0 24px 52px rgba(17,24,39,0.18); }}
+    .pe-flash-word {{ font-size:108px; font-weight:900; letter-spacing:-0.045em; color:#111827; line-height:0.92; text-align:center; z-index:5; }}
+    .pe-flash-sub {{ font-size:38px; font-weight:800; color:#10B981; text-align:center; z-index:5; }}
+    .pe-app-shell {{ border-radius:24px; border:3.5px solid #10B981; padding:10px; background:#0F1412; box-shadow:0 28px 64px rgba(16,185,129,0.22); z-index:5; }}
+    .pe-crop-card {{ border-color:#111827; }}
+    .pe-crop-dark {{ border-color:#10B981; }}
+    .pe-chip-row, .pe-tag-row, .pe-proof-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:5; }}
+    .pe-chip {{ background:#111E19; border:2.5px solid #10B981; color:#ECFDF5; font-size:30px; font-weight:800; padding:12px 26px; border-radius:999px; }}
+    .pe-tag-pill {{ background:#10B981; color:#06130E; font-size:30px; font-weight:900; padding:12px 28px; border-radius:16px; }}
+    .pe-shield-box {{ background:#FFFFFF; color:#111827; border:4.5px solid #111827; border-radius:36px; padding:54px 74px; display:flex; flex-direction:column; align-items:center; gap:28px; box-shadow:0 24px 52px rgba(17,24,39,0.18); z-index:5; }}
     .pe-undo-row {{ display:flex; align-items:center; gap:18px; font-size:44px; font-weight:900; color:#111827; }}
     .pe-proof-chip {{ background:#111827; color:#FFFFFF; font-size:32px; font-weight:800; padding:16px 32px; border-radius:999px; }}
-    .pe-cta-q {{ font-size:68px; font-weight:900; text-align:center; line-height:1.05; letter-spacing:-0.03em; max-width:92%; }}
-    .pe-cta-pill {{ display:flex; align-items:center; gap:18px; background:#10B981; color:#06130E; font-size:34px; font-weight:900; padding:24px 44px; border-radius:999px; box-shadow:0 18px 40px rgba(16,185,129,0.32); }}
+    .pe-cta-q {{ font-size:68px; font-weight:900; text-align:center; line-height:1.05; letter-spacing:-0.03em; max-width:92%; z-index:5; }}
+    .pe-cta-pill {{ display:flex; align-items:center; gap:18px; background:#10B981; color:#06130E; font-size:34px; font-weight:900; padding:24px 44px; border-radius:999px; box-shadow:0 18px 40px rgba(16,185,129,0.34); z-index:5; }}
     .pe-dot-live {{ width:16px; height:16px; border-radius:50%; background:#06130E; }}
-    .pe-cta-note {{ font-size:36px; font-weight:700; color:#A7F3D0; }}
+    .pe-cta-note {{ font-size:36px; font-weight:700; color:#A7F3D0; z-index:5; }}
 
     /* ---- Formato B: dolor_a_prueba ---- */
-    .dp-stage {{ background:radial-gradient(circle at 50% 25%, rgba(255,77,46,0.18) 0%, #08090E 65%); }}
-    .dp-hook-head {{ font-size:74px; font-weight:900; text-align:center; line-height:1.0; letter-spacing:-0.03em; color:#FFFFFF; }}
-    .dp-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; }}
-    .dp-brand-head {{ font-size:96px; font-weight:900; letter-spacing:-0.04em; color:#FF9F1C; line-height:0.95; }}
-    .dp-hero-sub {{ font-size:38px; font-weight:800; color:#FDE68A; }}
-    .dp-lag-win {{ background:#11131B; border:3.5px solid #FF4D2E; border-radius:26px; overflow:hidden; box-shadow:0 28px 70px rgba(255,77,46,0.28); }}
+    .dp-stage {{ background:radial-gradient(circle at 50% 25%, rgba(255,77,46,0.20) 0%, #08090E 65%); }}
+    .dp-hook-head {{ font-size:74px; font-weight:900; text-align:center; line-height:1.0; letter-spacing:-0.03em; color:#FFFFFF; z-index:5; }}
+    .dp-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; z-index:5; }}
+    .dp-brand-head {{ font-size:96px; font-weight:900; letter-spacing:-0.04em; color:#FF9F1C; line-height:0.95; z-index:5; }}
+    .dp-hero-sub {{ font-size:38px; font-weight:800; color:#FDE68A; z-index:5; }}
+    .dp-lag-win {{ background:#11131B; border:3.5px solid #FF4D2E; border-radius:26px; overflow:hidden; box-shadow:0 28px 70px rgba(255,77,46,0.30); z-index:5; }}
     .dp-win-bar {{ display:flex; align-items:center; gap:18px; padding:18px 26px; background:#1A1D29; border-bottom:2px solid #2A2F42; }}
     .dp-dots {{ display:flex; gap:10px; }}
     .dp-dots span {{ width:16px; height:16px; border-radius:50%; background:#FF4D2E; }}
     .dp-dots span:nth-child(2) {{ background:#FF9F1C; }}
     .dp-dots span:nth-child(3) {{ background:#334155; }}
     .dp-win-title {{ font-size:28px; font-weight:800; color:#FECACA; }}
-    .dp-win-body {{ padding:42px 36px; display:flex; flex-direction:column; align-items:center; gap:30px; }}
+    .dp-win-body {{ padding:40px 36px; display:flex; flex-direction:column; align-items:center; gap:28px; }}
     .dp-spinner {{ width:78px; height:78px; border-radius:50%; border:9px solid #272B3B; border-top-color:#FF4D2E; }}
     .dp-metrics {{ display:flex; gap:26px; width:100%; }}
     .dp-m-box {{ flex:1; background:#0A0C12; border:2.5px solid #282D3F; border-radius:20px; padding:24px; text-align:center; }}
@@ -708,11 +819,12 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .dp-amber {{ color:#FF9F1C; }}
     .dp-ram-track {{ width:100%; height:30px; border-radius:999px; background:#1E2230; overflow:hidden; padding:4px; }}
     .dp-ram-fill {{ width:100%; height:100%; border-radius:999px; background:linear-gradient(90deg, #FF9F1C, #FF4D2E); transform-origin:left center; }}
-    .dp-app-shell {{ position:relative; border-radius:24px; border:3.5px solid #FF4D2E; padding:10px; background:#0D0F16; box-shadow:0 28px 64px rgba(255,77,46,0.25); }}
-    .dp-ram-pill {{ position:absolute; right:24px; top:-26px; background:#FF9F1C; color:#0B0D12; font-size:32px; font-weight:900; padding:12px 28px; border-radius:999px; border:3.5px solid #0B0D12; }}
-    .dp-badge-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; }}
+    .dp-app-shell {{ position:relative; border-radius:24px; border:3.5px solid #FF4D2E; padding:10px; background:#0D0F16; box-shadow:0 28px 64px rgba(255,77,46,0.28); z-index:5; }}
+    .dp-ram-pill {{ position:absolute; right:24px; top:-26px; background:#FF9F1C; color:#0B0D12; font-size:32px; font-weight:900; padding:12px 28px; border-radius:999px; border:3.5px solid #0B0D12; z-index:20; }}
+    .dp-crop-card {{ border-color:#FF9F1C; }}
+    .dp-badge-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:5; }}
     .dp-badge {{ background:#171A26; border:2.5px solid #FF9F1C; color:#FEF3C7; font-size:30px; font-weight:800; padding:12px 26px; border-radius:14px; }}
-    .dp-lanes {{ display:flex; flex-direction:column; gap:30px; }}
+    .dp-lanes {{ display:flex; flex-direction:column; gap:28px; z-index:5; }}
     .dp-lane {{ border-radius:26px; padding:28px 32px; display:flex; flex-direction:column; gap:20px; border:3.5px solid #2A2F42; background:#11131D; }}
     .dp-lane-bad {{ border-color:#FF4D2E; }}
     .dp-lane-good {{ border-color:#22C55E; }}
@@ -726,38 +838,40 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .dp-gate {{ margin-left:auto; width:64px; height:64px; border-radius:14px; background:#7F1D1D; border:3px solid #FF4D2E; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:30px; }}
     .dp-runner {{ width:126px; height:48px; border-radius:999px; background:#22C55E; box-shadow:0 0 28px rgba(34,197,94,0.85); z-index:2; }}
     .dp-stream-line {{ position:absolute; left:0; right:0; top:50%; height:4px; background:rgba(34,197,94,0.28); }}
-    .dp-macro-frame {{ border-color:#FF9F1C; }}
-    .dp-pill-orange {{ background:#FF9F1C; color:#0B0D12; }}
-    .dp-cta-q {{ font-size:74px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.02; }}
-    .dp-cta-btn {{ background:#FF4D2E; color:#FFFFFF; font-size:34px; font-weight:900; padding:26px 46px; border-radius:18px; box-shadow:0 20px 44px rgba(255,77,46,0.38); }}
-    .dp-cta-sub {{ font-size:34px; font-weight:700; color:#FDE68A; }}
+    .dp-cta-q {{ font-size:74px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.02; z-index:5; }}
+    .dp-cta-btn {{ background:#FF4D2E; color:#FFFFFF; font-size:34px; font-weight:900; padding:26px 46px; border-radius:18px; box-shadow:0 20px 44px rgba(255,77,46,0.38); z-index:5; }}
+    .dp-cta-sub {{ font-size:34px; font-weight:700; color:#FDE68A; z-index:5; }}
 
     /* ---- Formato C: joya_interactiva ---- */
-    .ji-stage {{ background:radial-gradient(circle at 50% 22%, rgba(56,189,248,0.18) 0%, #0C101C 68%); }}
-    .ji-hook-head {{ font-size:70px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; max-width:92%; }}
-    .ji-brand-head {{ font-size:98px; font-weight:900; letter-spacing:-0.04em; color:#38BDF8; line-height:0.95; }}
-    .ji-sub-head {{ font-size:38px; font-weight:700; color:#BAE6FD; }}
-    .ji-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.04; color:#FFFFFF; max-width:94%; }}
-    .ji-chat-card {{ background:#151B2E; border:3.5px solid #334155; border-radius:30px; padding:38px; display:flex; flex-direction:column; gap:28px; box-shadow:0 26px 60px rgba(0,0,0,0.45); }}
+    .ji-stage {{ background:radial-gradient(circle at 50% 24%, rgba(56,189,248,0.22) 0%, #0C101C 68%); }}
+    .ji-hook-head {{ font-size:72px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; max-width:92%; z-index:5; }}
+    .ji-brand-head {{ font-size:98px; font-weight:900; letter-spacing:-0.04em; color:#38BDF8; line-height:0.95; z-index:5; }}
+    .ji-sub-head {{ font-size:38px; font-weight:700; color:#BAE6FD; z-index:5; }}
+    .ji-mid-head {{ font-size:66px; font-weight:900; text-align:center; line-height:1.04; color:#FFFFFF; max-width:94%; z-index:5; }}
+    .ji-chat-card {{ background:#151B2E; border:3.5px solid #334155; border-radius:30px; padding:38px; display:flex; flex-direction:column; gap:28px; box-shadow:0 26px 60px rgba(0,0,0,0.45); z-index:5; }}
     .ji-file-row {{ display:flex; align-items:center; gap:26px; background:#0E1322; border-radius:22px; padding:26px; border:2px solid #26304A; }}
     .ji-file-ico {{ width:96px; height:96px; border-radius:20px; background:#38BDF8; color:#090D16; font-size:30px; font-weight:900; display:flex; align-items:center; justify-content:center; }}
     .ji-file-name {{ font-size:40px; font-weight:900; color:#FFFFFF; }}
     .ji-file-sz {{ font-size:34px; font-weight:800; color:#F87171; }}
     .ji-err-banner {{ background:#7F1D1D; border:3px solid #EF4444; color:#FEE2E2; font-size:32px; font-weight:900; padding:22px 26px; border-radius:20px; text-align:center; }}
-    .ji-app-shell {{ border-radius:24px; border:3.5px solid #38BDF8; padding:10px; background:#101627; box-shadow:0 28px 64px rgba(56,189,248,0.22); }}
-    .ji-stamp-row, .ji-trick-row {{ display:flex; flex-wrap:wrap; gap:18px; justify-content:center; }}
+    .ji-app-shell {{ border-radius:24px; border:3.5px solid #38BDF8; padding:10px; background:#101627; box-shadow:0 28px 64px rgba(56,189,248,0.25); z-index:5; }}
+    .ji-crop-card {{ border-color:#38BDF8; }}
+    .ji-stamp-row, .ji-trick-row {{ display:flex; flex-wrap:wrap; gap:18px; justify-content:center; z-index:5; }}
     .ji-stamp-chip {{ background:#22C55E; color:#06130E; font-size:30px; font-weight:900; padding:12px 28px; border-radius:14px; border:3px solid #0B0D12; box-shadow:0 12px 24px rgba(0,0,0,0.35); }}
-    .ji-macro-frame {{ border-color:#38BDF8; }}
-    .ji-pill-blue {{ background:#38BDF8; color:#090D16; }}
-    .ji-listo-stamp {{ position:absolute; right:26px; bottom:26px; z-index:25; display:flex; align-items:center; gap:14px; background:#22C55E; color:#06130E; border:4px solid #0B0D12; border-radius:20px; padding:14px 28px; font-size:38px; font-weight:900; box-shadow:0 18px 40px rgba(0,0,0,0.45); transform:rotate(-4deg); }}
+    .ji-compress-bar {{ background:#111827; border:3px solid #38BDF8; border-radius:22px; padding:18px 26px; display:flex; flex-direction:column; gap:12px; z-index:10; }}
+    .ji-cb-top {{ display:flex; justify-content:space-between; font-size:30px; font-weight:900; color:#F87171; }}
+    .ji-cb-ok {{ color:#22C55E; font-variant-numeric:tabular-nums; }}
+    .ji-cb-track {{ width:100%; height:22px; background:#1F2937; border-radius:999px; overflow:hidden; }}
+    .ji-cb-fill {{ width:100%; height:100%; background:linear-gradient(90deg, #38BDF8, #22C55E); transform-origin:left center; }}
+    .ji-listo-stamp {{ display:flex; align-items:center; gap:14px; background:#22C55E; color:#06130E; border:4px solid #0B0D12; border-radius:20px; padding:14px 32px; font-size:40px; font-weight:900; box-shadow:0 18px 40px rgba(0,0,0,0.45); transform:rotate(-2.5deg); z-index:25; }}
     .ji-trick-pill {{ background:#182138; border:2.5px solid #38BDF8; color:#E0F2FE; font-size:32px; font-weight:800; padding:14px 30px; border-radius:999px; }}
-    .ji-ojo-head {{ display:flex; align-items:center; gap:20px; font-size:80px; font-weight:900; color:#FACC15; }}
-    .ji-ojo-card {{ background:#151B2E; border:4px solid #FACC15; border-radius:30px; padding:42px; display:flex; flex-direction:column; gap:28px; box-shadow:0 24px 56px rgba(250,204,21,0.16); }}
+    .ji-ojo-head {{ display:flex; align-items:center; gap:20px; font-size:80px; font-weight:900; color:#FACC15; z-index:5; }}
+    .ji-ojo-card {{ background:#151B2E; border:4px solid #FACC15; border-radius:30px; padding:42px; display:flex; flex-direction:column; gap:28px; box-shadow:0 24px 56px rgba(250,204,21,0.18); z-index:5; }}
     .ji-ojo-item {{ display:flex; align-items:center; gap:22px; font-size:40px; font-weight:800; color:#F8FAFC; }}
     .ji-ojo-dot {{ width:24px; height:24px; border-radius:50%; flex-shrink:0; }}
-    .ji-cta-q {{ font-size:66px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.05; max-width:92%; }}
-    .ji-cta-pill {{ display:flex; align-items:center; gap:18px; background:#38BDF8; color:#090D16; font-size:34px; font-weight:900; padding:24px 44px; border-radius:999px; box-shadow:0 18px 40px rgba(56,189,248,0.34); }}
-    .ji-cta-sub {{ font-size:36px; font-weight:700; color:#BAE6FD; }}
+    .ji-cta-q {{ font-size:66px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.05; max-width:92%; z-index:5; }}
+    .ji-cta-pill {{ display:flex; align-items:center; gap:18px; background:#38BDF8; color:#090D16; font-size:34px; font-weight:900; padding:24px 44px; border-radius:999px; box-shadow:0 18px 40px rgba(56,189,248,0.34); z-index:5; }}
+    .ji-cta-sub {{ font-size:36px; font-weight:700; color:#BAE6FD; z-index:5; }}
 
     {sub_css}
     """
@@ -785,6 +899,9 @@ def build_studio_format_project(
     fps = cfg.fps
     shots, demo_frames = _prepare_app_media(plan.app_key, truth_base, cfg, hf_assets)
     primary_shot = shots[0] if shots else None
+    primary_shot_abs = (hf_root / primary_shot) if primary_shot else None
+    crops = _generate_ui_crops(plan.app_key, primary_shot_abs, hf_assets)
+
     sub_chunks = _build_subtitle_chunks(storyboard, voice_clips, total_duration_s, max_words_per_chunk=4)
     windows = _beat_windows(plan.beats, voice_clips, total_duration_s)
 
@@ -808,6 +925,7 @@ def build_studio_format_project(
             w=w,
             h=h,
             shot_rel=primary_shot,
+            crops=crops,
             demo_frames=demo_frames,
             is_last=is_last,
         )
@@ -829,9 +947,7 @@ def build_studio_format_project(
 <body>
   <div id="main" data-composition-id="main" data-start="0" data-duration="{total_dur_r}" data-width="{w}" data-height="{h}">
     {''.join(sections_html)}
-    <div id="subtitle-layer" data-ui="1">
-      <div id="subtitle-box"></div>
-    </div>
+    <div id="subtitle-layer" data-ui="1"><div id="subtitle-box"></div></div>
   </div>
   <script src="./runtime/vendor/gsap.min.js"></script>
   <script src="./runtime/motion.js"></script>
@@ -860,18 +976,13 @@ def build_studio_format_project(
         var lm = isLightTime(t);
         if (lm) subBox.classList.add('light-mode');
         else subBox.classList.remove('light-mode');
-
         var active = null;
         for (var i = 0; i < SUB_CHUNKS.length; i++) {{
           var c = SUB_CHUNKS[i];
           if (t >= c.s && t <= c.e) {{ active = c; break; }}
         }}
         if (!active) {{
-          if (lastSubKey !== 'NONE') {{
-            subBox.innerHTML = '';
-            subBox.style.visibility = 'hidden';
-            lastSubKey = 'NONE';
-          }}
+          if (lastSubKey !== 'NONE') {{ subBox.innerHTML = ''; subBox.style.visibility = 'hidden'; lastSubKey = 'NONE'; }}
           return;
         }}
         var activeIdx = -1;
@@ -910,11 +1021,12 @@ def build_studio_format_project(
     index_path = hf_root / "index.html"
     index_path.write_text(index_html, encoding="utf-8")
     logger.info(
-        "Studio format project built: style=%s app=%s scenes=%d real_media=%d dur=%.2fs",
+        "Studio format v4.1 built: style=%s app=%s scenes=%d real_media=%d crops=%s dur=%.2fs",
         plan.format_style,
         plan.app_key,
         len(sections_html),
         used_real_count,
+        list(crops.keys()),
         total_duration_s,
     )
     return HyperFramesProject(

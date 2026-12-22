@@ -44,17 +44,13 @@ class ShowcaseBeat:
     subtext: str = ""
     badges: list[str] = field(default_factory=list)
     is_light_bg: bool = False
-    zoom_focus_x: float = 0.50  # 0..1 inside authentic screenshot
-    zoom_focus_y: float = 0.50
-    zoom_scale: float = 1.0
-    cursor_target_x: float | None = None
-    cursor_target_y: float | None = None
+    crop_key: str = ""  # "presets" | "transform" | "profiles" | "controls"
     callout_label: str = ""
     stamp_text: str = ""
     use_real_app: bool = False
     use_demo_frames: bool = False
     sfx: str = "none"
-    music_energy: float = 0.55
+    music_energy: float = 0.65
 
 
 @dataclass
@@ -81,7 +77,7 @@ def resolve_studio_style(app_key: str, requested_style: str = "auto") -> StudioF
 
 def _estimate_duration_s(narration: str) -> float:
     words = max(1, len(narration.split()))
-    return round(min(9.5, max(3.4, words / 2.65 + 0.45)), 2)
+    return round(min(7.0, max(2.8, words / 3.0 + 0.35)), 2)
 
 
 def build_showcase_plan(
@@ -91,15 +87,12 @@ def build_showcase_plan(
     truth_base: dict[str, AppTruth] | None = None,
 ) -> ShowcasePlan:
     app_meta = cfg.apps.get(app_key, {})
-    app_name = app_meta.get("name", app_key.title())
     github_url = app_meta.get("github_url", f"https://github.com/NTMatias/{app_key}")
-
     if truth_base and app_key in truth_base:
         github_url = truth_base[app_key].github_url or github_url
 
     # ------------------------------------------------------------------
-    # FORMATO A — pulso_editorial (SafeTune)
-    # Contraste oscuro <-> papel crema + "CERO MIEDO." + macro-zooms reales
+    # FORMATO A — pulso_editorial (SafeTune) ~29s, descarga directa
     # ------------------------------------------------------------------
     if format_style == "pulso_editorial":
         beats = [
@@ -107,97 +100,82 @@ def build_showcase_plan(
                 index=0,
                 scene_id="b0_split_pain",
                 beat_kind="split_pain_vs_speed",
-                narration="¿Sientes que tu Windows va cada día más lento y lleno de anuncios... pero te da pánico tocar algo y romper tu compu?",
-                headline="Windows lento... ¿y miedo a romperlo?",
-                badges=["Lento y lleno de anuncios", "Sin romper nada"],
-                is_light_bg=False,
+                narration="¡Tu Windows va lentísimo y lleno de anuncios... pero te da pánico romper algo!",
+                headline="¿Windows lento y anuncios?",
+                badges=["Lento y saturado", "Sin romper nada"],
                 sfx="whoosh",
-                music_energy=0.72,
+                music_energy=0.80,
             ),
             ShowcaseBeat(
                 index=1,
                 scene_id="b1_app_full",
                 beat_kind="app_full_hero",
-                narration="Para eso existe SafeTune: una app gratis que limpia Windows en segundos y apenas pesa 37 megas en memoria.",
+                narration="¡Mira SafeTune! Limpia tu PC en segundos y apenas pesa 37 megas.",
                 headline="SafeTune",
                 subtext="37.2 MB en memoria · Gratis",
                 badges=["Gratis", "37.2 MB RAM", "Windows 10/11"],
-                is_light_bg=False,
                 use_real_app=True,
-                callout_label="37.2 MB en memoria",
+                callout_label="37.2 MB RAM",
                 sfx="pop",
-                music_energy=0.68,
+                music_energy=0.78,
             ),
             ShowcaseBeat(
                 index=2,
                 scene_id="b2_flash_macro",
                 beat_kind="light_flash_macro_zoom",
-                narration="Lo mejor es que no cambia nada a ciegas. Eliges un perfil como PC Modesta y primero ves exactamente qué va a tocar.",
+                narration="Eliges un perfil, miras cada cambio... ¡y no toca nada a ciegas!",
                 headline="CERO MIEDO.",
-                subtext="Primero ves cada cambio",
+                subtext="Ves cada cambio antes",
                 is_light_bg=True,
                 use_real_app=True,
-                zoom_focus_x=0.78,
-                zoom_focus_y=0.38,
-                zoom_scale=1.92,
-                cursor_target_x=0.90,
-                cursor_target_y=0.42,
-                callout_label="Simular antes de tocar",
+                crop_key="profiles",
+                callout_label="Simular primero",
                 sfx="riser",
-                music_energy=0.76,
+                music_energy=0.84,
             ),
             ShowcaseBeat(
                 index=3,
                 scene_id="b3_macro_profiles",
                 beat_kind="app_pan_showcase",
-                narration="Quita anuncios, apaga funciones de IA que nadie pidió y activa modo gaming, todo desde botones claros sin comandos raros.",
-                headline="Todo con botones claros",
-                subtext="Sin comandos raros",
-                badges=["Anti-IA y Privacidad", "Gaming Seguro", "Ultra Clean"],
-                is_light_bg=False,
+                narration="¡Quita anuncios, apaga IA molesta y activa modo gaming con un clic!",
+                headline="Botones claros, cero trucos",
+                badges=["Anti-IA", "Gaming Seguro", "Ultra Clean"],
                 use_real_app=True,
-                zoom_focus_x=0.48,
-                zoom_focus_y=0.60,
-                zoom_scale=1.55,
-                cursor_target_x=0.56,
-                cursor_target_y=0.83,
-                callout_label="Un botón por perfil",
+                crop_key="profiles",
                 sfx="whoosh",
-                music_energy=0.66,
+                music_energy=0.76,
             ),
             ShowcaseBeat(
                 index=4,
                 scene_id="b4_rollback_payoff",
                 beat_kind="rollback_shield_payoff",
-                narration="Antes de aplicar algo guarda una copia automática. ¿No te gustó un cambio? Lo devuelves todo con un solo clic.",
-                headline="Copia automática antes de aplicar",
+                narration="Guarda copia automática. ¿No te gustó? ¡Lo devuelves con un clic!",
+                headline="100% reversible en 1 clic",
                 subtext="Deshacer en 1 clic",
-                badges=["Copia guardada", "Volver atrás en 1 clic", "Código abierto"],
+                badges=["Copia automática", "Código abierto"],
                 is_light_bg=True,
-                callout_label="100% reversible",
                 sfx="chime",
-                music_energy=0.70,
+                music_energy=0.78,
             ),
             ShowcaseBeat(
                 index=5,
                 scene_id="b5_cta",
                 beat_kind="editorial_cta",
-                narration="Es gratis, sin anuncios y de código abierto. ¿Qué es lo que más te desespera de Windows hoy? Te leo en comentarios.",
-                headline="¿Qué te desespera de Windows?",
-                subtext="SafeTune · GitHub",
+                narration="¡Descárgala gratis en el link del perfil y dale nueva vida a tu PC!",
+                headline="Descárgala gratis hoy",
+                subtext="Link en el perfil",
                 badges=[github_url.replace("https://", "")],
-                is_light_bg=False,
                 sfx="pop",
-                music_energy=0.55,
+                music_energy=0.65,
             ),
         ]
         return ShowcasePlan(
             format_style=format_style,
             app_key=app_key,
             app_name="SafeTune",
-            title="Tu Windows lento... y cómo limpiarlo sin miedo",
-            description=f"Limpia Windows sin comandos raros ni miedo a romper nada. Código abierto: {github_url}",
-            hashtags=["#Windows", "#SafeTune", "#PCModesta", "#OpenSource", "#Tech"],
+            title="Windows lento y anuncios: límpialo sin miedo",
+            description=f"SafeTune gratis y código abierto: {github_url}",
+            hashtags=["#Windows", "#SafeTune", "#PCModesta", "#DescargaGratis"],
             music_mood="clean_lofi",
             accent_hex="#10B981",
             secondary_hex="#F43F5E",
@@ -206,8 +184,7 @@ def build_showcase_plan(
         )
 
     # ------------------------------------------------------------------
-    # FORMATO B — dolor_a_prueba (StreamLite)
-    # Simulación de dolor frame 1 + metáfora de tráfico + macro-zoom + demo real
+    # FORMATO B — dolor_a_prueba (StreamLite) ~29s, descarga directa
     # ------------------------------------------------------------------
     if format_style == "dolor_a_prueba":
         beats = [
@@ -215,92 +192,79 @@ def build_showcase_plan(
                 index=0,
                 scene_id="b0_lag_sim",
                 beat_kind="lag_window_pain_sim",
-                narration="¿Intentas grabar tu pantalla o una partida y tu PC suena como turbina porque el grabador te come media RAM?",
-                headline="¿TU GRABADOR FRENA TU PC?",
+                narration="¡¿Grabas tu pantalla y tu PC suena como turbina comiéndose media RAM?!",
+                headline="¿TU GRABADOR FRENA TODO?",
                 subtext="GrabadorPesado.exe — No responde",
                 badges=["RAM 88%", "19 FPS"],
-                is_light_bg=False,
                 sfx="whoosh",
-                music_energy=0.82,
+                music_energy=0.88,
             ),
             ShowcaseBeat(
                 index=1,
                 scene_id="b1_app_reveal",
                 beat_kind="app_full_hero_badge",
-                narration="Mira StreamLite. Te da un estudio completo para grabar o hacer directos usando solo 33 megas de memoria.",
+                narration="¡Prueba StreamLite! Graba y transmite con solo 33 megas de memoria.",
                 headline="STREAMLITE",
                 subtext="Solo 33 MB de memoria",
                 badges=["33.0 MB RAM", "Grabar + Directo", "Gratis"],
-                is_light_bg=False,
                 use_real_app=True,
                 callout_label="33.0 MB RAM",
                 sfx="pop",
-                music_energy=0.78,
+                music_energy=0.84,
             ),
             ShowcaseBeat(
                 index=2,
                 scene_id="b2_highway_analogy",
                 beat_kind="highway_analogy_vs",
-                narration="Otros programas cargan mil funciones que nunca usas y frenan tu juego. Aquí la señal va directo a tu gráfica, sin rodeos.",
-                headline="SIN MIL CAPAS EN MEDIO",
-                subtext="Directo a tu gráfica",
-                badges=["Otros: fila y pausas", "StreamLite: carril libre"],
-                is_light_bg=False,
+                narration="Otros meten mil capas lentas. ¡Aquí va directo a tu gráfica, sin frenos!",
+                headline="DIRECTO, SIN FRENOS",
+                badges=["Otros: pausa", "StreamLite: fluido"],
                 sfx="riser",
-                music_energy=0.80,
+                music_energy=0.86,
             ),
             ShowcaseBeat(
                 index=3,
                 scene_id="b3_macro_mixer",
                 beat_kind="app_macro_zoom_click",
-                narration="Tienes escenas, mezclador de audio en vivo para tu micrófono y botones directos para grabar o transmitir al instante.",
-                headline="TODO EN UN SOLO PANEL",
-                subtext="Audio en vivo y 1 clic",
-                is_light_bg=False,
+                narration="¡Mezclador en vivo, escenas y un botón gigante para grabar ya!",
+                headline="GRABA EN UN CLIC",
                 use_real_app=True,
-                zoom_focus_x=0.60,
-                zoom_focus_y=0.78,
-                zoom_scale=1.78,
-                cursor_target_x=0.87,
-                cursor_target_y=0.75,
+                crop_key="controls",
                 callout_label="Iniciar Grabación",
                 sfx="pop",
-                music_energy=0.74,
+                music_energy=0.80,
             ),
             ShowcaseBeat(
                 index=4,
                 scene_id="b4_live_demo",
                 beat_kind="app_live_demo_chips",
-                narration="Funciona fluido incluso en computadoras modestas, sin pedirte una PC de la NASA ni cobrarte suscripciones.",
-                headline="FLUIDO EN PC MODESTA",
-                subtext="Sin suscripciones ni cuentas",
-                badges=["Sin PC de la NASA", "Sin cuentas", "Código abierto"],
-                is_light_bg=False,
+                narration="Fluido en PC modestas, ¡sin cuentas ni pagar suscripciones!",
+                headline="SIN PC DE LA NASA",
+                badges=["Gratis", "Sin cuentas", "Código abierto"],
                 use_real_app=True,
                 use_demo_frames=True,
                 sfx="chime",
-                music_energy=0.70,
+                music_energy=0.76,
             ),
             ShowcaseBeat(
                 index=5,
                 scene_id="b5_cta",
                 beat_kind="gamer_cta",
-                narration="Guarda este video si tu PC sufre al grabar. ¿Con qué programa grabas tu pantalla hoy?",
-                headline="¿CON QUÉ GRABAS HOY?",
-                subtext="Guárdalo para después",
+                narration="¡Descárgalo gratis en el perfil antes de tu próxima partida!",
+                headline="¡DESCÁRGALO GRATIS!",
+                subtext="Link en el perfil",
                 badges=[github_url.replace("https://", "")],
-                is_light_bg=False,
                 sfx="pop",
-                music_energy=0.58,
+                music_energy=0.68,
             ),
         ]
         return ShowcasePlan(
             format_style=format_style,
             app_key=app_key,
             app_name="StreamLite",
-            title="¿Tu grabador de pantalla te come media RAM?",
-            description=f"Graba pantalla y haz directos con solo 33 MB de RAM. Código abierto: {github_url}",
-            hashtags=["#Streaming", "#GamingPC", "#StreamLite", "#Windows", "#LowEndPC"],
+            title="Graba tu pantalla sin que tu PC suene como turbina",
+            description=f"StreamLite gratis y código abierto: {github_url}",
+            hashtags=["#Streaming", "#GamingPC", "#StreamLite", "#Windows"],
             music_mood="upbeat_synth",
             accent_hex="#FF4D2E",
             secondary_hex="#FF9F1C",
@@ -309,106 +273,88 @@ def build_showcase_plan(
         )
 
     # ------------------------------------------------------------------
-    # FORMATO C — joya_interactiva (ClipCut)
-    # Error chat real + walkthrough interactivo + sello ✓ LISTO + aviso OJO
+    # FORMATO C — joya_interactiva (ClipCut) ~29s, descarga directa
     # ------------------------------------------------------------------
     beats = [
         ShowcaseBeat(
             index=0,
             scene_id="b0_chat_error",
             beat_kind="chat_error_pain_hook",
-            narration="Grabaste un clip buenísimo, lo vas a mandar por Discord o WhatsApp... y pum: tu archivo es demasiado pesado.",
-            headline="Demasiado pesado para enviar",
+            narration="¡¿Discord te volvió a rechazar un clip por pesar demasiado?! ¡Qué rabia!",
+            headline="¡Rechazado por pesado!",
             subtext="clip_final.mp4 · 48 MB",
-            badges=["Límite Discord: 10 MB", "Envío bloqueado"],
-            is_light_bg=False,
+            badges=["Límite Discord: 10 MB", "Bloqueado"],
             sfx="whoosh",
-            music_energy=0.76,
+            music_energy=0.84,
         ),
         ShowcaseBeat(
             index=1,
             scene_id="b1_joya_hero",
             beat_kind="app_full_hero_stamps",
-            narration="Mira esta joya gratis llamada ClipCut. Recorta y comprime tus videos en tu propia PC, sin marcas de agua y sin subir nada a internet.",
+            narration="¡Mira ClipCut! Recorta y comprime videos en tu PC, gratis y sin marcas de agua.",
             headline="ClipCut",
-            subtext="Tu video no sale de tu PC",
+            subtext="Directo en tu PC · Gratis",
             badges=["GRATIS", "100% LOCAL", "SIN MARCA"],
-            is_light_bg=False,
             use_real_app=True,
-            callout_label="Todo en tu PC",
+            callout_label="Sin subir nada",
             sfx="pop",
-            music_energy=0.74,
+            music_energy=0.82,
         ),
         ShowcaseBeat(
             index=2,
             scene_id="b2_macro_discord_stamp",
             beat_kind="app_macro_click_stamp",
-            narration="Arrastras tu video, tocas el botón de Discord menos de diez megas o WhatsApp, y el programa calcula todo solo. Un clic y listo.",
-            headline="Un clic y entra en Discord",
-            subtext="Calcula el tamaño por ti",
-            is_light_bg=False,
+            narration="Arrastras tu video, tocas Discord menos de diez megas... ¡un clic y listo!",
+            headline="¡Un clic y entra ya!",
             use_real_app=True,
-            zoom_focus_x=0.78,
-            zoom_focus_y=0.28,
-            zoom_scale=1.92,
-            cursor_target_x=0.88,
-            cursor_target_y=0.22,
+            crop_key="presets",
             callout_label="Discord <10 MB",
             stamp_text="LISTO (9.5 MB)",
             sfx="chime",
-            music_energy=0.78,
+            music_energy=0.86,
         ),
         ShowcaseBeat(
             index=3,
             scene_id="b3_macro_vertical",
             beat_kind="app_macro_reels_trick",
-            narration="Y tiene un truco buenísimo: también convierte cualquier clip a vertical para TikTok o Reels, cambia la velocidad y recorta al instante sin perder calidad.",
-            headline="Y tiene un truco extra",
-            subtext="Vertical 9:16, velocidad y recorte",
-            badges=["TikTok / Reels 9:16", "Velocidad 0.5x–2x"],
-            is_light_bg=False,
+            narration="¿Y lo mejor? ¡También lo pasa a vertical para TikTok y acelera el clip al instante!",
+            headline="¡Truco para TikTok!",
+            badges=["Vertical 9:16", "Velocidad 2x"],
             use_real_app=True,
-            zoom_focus_x=0.78,
-            zoom_focus_y=0.61,
-            zoom_scale=1.88,
-            cursor_target_x=0.74,
-            cursor_target_y=0.60,
+            crop_key="transform",
             callout_label="Vertical 9:16",
             sfx="whoosh",
-            music_energy=0.76,
+            music_energy=0.84,
         ),
         ShowcaseBeat(
             index=4,
             scene_id="b4_ojo_caveat",
             beat_kind="ojo_honest_caveat",
-            narration="Pero ojo: es exclusiva para Windows y necesita FFmpeg instalado. A cambio no tiene anuncios, no te pide cuenta y es código abierto.",
+            narration="Sin anuncios, sin cuentas y sin subir tus archivos. Solo Windows y FFmpeg.",
             headline="Pero OJO",
-            subtext="Lo bueno y lo que debes saber",
-            badges=["Solo Windows", "Requiere FFmpeg", "Sin anuncios ni cuenta"],
-            is_light_bg=False,
+            badges=["Solo Windows", "Requiere FFmpeg", "Gratis y sin anuncios"],
             sfx="pop",
-            music_energy=0.62,
+            music_energy=0.72,
         ),
         ShowcaseBeat(
             index=5,
             scene_id="b5_cta",
             beat_kind="joya_cta",
-            narration="Guarda este video para cuando Discord te vuelva a rechazar un clip. ¿Qué otra app pesada quieres que reemplacemos?",
-            headline="Guárdalo para tu próximo clip",
-            subtext="¿Qué app reemplazamos?",
+            narration="¡Descárgala gratis en el link del perfil y guárdalo para tu próximo clip!",
+            headline="¡Descárgala gratis ahora!",
+            subtext="Link en el perfil",
             badges=[github_url.replace("https://", "")],
-            is_light_bg=False,
             sfx="pop",
-            music_energy=0.55,
+            music_energy=0.68,
         ),
     ]
     return ShowcasePlan(
         format_style=format_style,
         app_key=app_key,
         app_name="ClipCut",
-        title="Cuando Discord te rechaza un clip por pesar demasiado",
-        description=f"Recorta y comprime videos para Discord y WhatsApp sin marcas de agua. Código abierto: {github_url}",
-        hashtags=["#Discord", "#WhatsApp", "#ClipCut", "#EdicionDeVideo", "#Gratis"],
+        title="Discord te rechazó el clip? Arréglalo en 1 clic",
+        description=f"ClipCut gratis y código abierto: {github_url}",
+        hashtags=["#Discord", "#WhatsApp", "#ClipCut", "#TikTok", "#Gratis"],
         music_mood="minimal_tech",
         accent_hex="#38BDF8",
         secondary_hex="#22C55E",

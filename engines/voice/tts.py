@@ -44,7 +44,7 @@ except ImportError:
         PiperVoice = None  # type: ignore[assignment]
         SynthesisConfig = None  # type: ignore[assignment]
 
-CACHE_FORMAT_VERSION = "v2.1_48k_mono_pcm16_studioeq_m1.5db"
+CACHE_FORMAT_VERSION = "v2.2_48k_mono_pcm16_studioeq_expressive"
 DEFAULT_SAMPLE_RATE = 48000
 DEFAULT_LEAD_IN_S = 0.15
 DEFAULT_TAIL_OUT_S = 0.55
@@ -462,9 +462,10 @@ class VoiceEngine:
             "text": text,
             "model_id": model_id,
             "voice_settings": {
-                "stability": 0.40,
-                "similarity_boost": 0.78,
-                "style": 0.38,
+                "stability": 0.26,
+                "similarity_boost": 0.80,
+                "style": 0.68,
+                "speed": 1.12,
                 "use_speaker_boost": True,
             },
         }
