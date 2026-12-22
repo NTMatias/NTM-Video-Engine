@@ -105,6 +105,48 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="No registra la idea seleccionada en el historial de deduplicación.",
     )
+    parser.add_argument(
+        "--generate-packs",
+        action="store_true",
+        help="Genera packs de títulos, descripciones y hashtags para YouTube Shorts, TikTok e Instagram Reels.",
+    )
+    parser.add_argument(
+        "--auth-youtube",
+        action="store_true",
+        help="Inicia el flujo OAuth 2.0 oficial de YouTube Data API v3 y guarda el token local.",
+    )
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Sube un video (--app y opcionalmente --video) a las plataformas indicadas en --platforms.",
+    )
+    parser.add_argument(
+        "--publish-all",
+        action="store_true",
+        help="Sube el último MP4 de ClipCut, SafeTune y StreamLite a las plataformas en --platforms.",
+    )
+    parser.add_argument(
+        "--video",
+        dest="video_path",
+        default=None,
+        help="Ruta específica de MP4 para usar con --publish.",
+    )
+    parser.add_argument(
+        "--platforms",
+        default="youtube,tiktok,instagram",
+        help="Lista separada por comas: youtube,tiktok,instagram.",
+    )
+    parser.add_argument(
+        "--privacy",
+        choices=["public", "unlisted", "private"],
+        default="public",
+        help="Privacidad al publicar (public, unlisted o private).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Simula la publicación sin llamar a ninguna API externa.",
+    )
     return parser
 
 
@@ -138,6 +180,42 @@ def main(argv: list[str] | None = None) -> int:
         from engines.voice.tts import audition_voices
         samples = audition_voices(cfg)
         print(json.dumps(samples, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.generate_packs:
+        from integrations.social_publisher import write_all_publish_packs
+        report = write_all_publish_packs(cfg)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.auth_youtube:
+        from integrations.social_publisher import YouTubePublisher
+        token_path = YouTubePublisher(cfg).authorize()
+        print(json.dumps({"youtube_token_saved": str(token_path)}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.publish or args.publish_all:
+        from pathlib import Path
+        from integrations.social_publisher import SocialPublisher, find_latest_app_videos
+
+        platforms = [p.strip() for p in args.platforms.split(",") if p.strip()]
+        pub = SocialPublisher(cfg)
+        if args.publish_all:
+            report = pub.publish_all_latest(platforms=platforms, privacy=args.privacy, dry_run=args.dry_run)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
+        if args.app not in {"clipcut", "safetune", "streamlite"}:
+            print("ERROR: con --publish indica --app clipcut|safetune|streamlite", file=sys.stderr)
+            return 2
+        if args.video_path:
+            vp = Path(args.video_path)
+        else:
+            vp = find_latest_app_videos(cfg.output_dir).get(args.app)  # type: ignore[arg-type]
+        if vp is None or not vp.is_file():
+            print(f"ERROR: no se encontró MP4 para '{args.app}'. Usa --video RUTA.", file=sys.stderr)
+            return 2
+        report = pub.publish_video(args.app, vp, platforms=platforms, privacy=args.privacy, dry_run=args.dry_run)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     if args.tts_engine and args.tts_engine != "auto":

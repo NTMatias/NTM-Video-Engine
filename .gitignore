@@ -10,8 +10,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Secrets
+# Secrets & OAuth tokens
 config/secrets.env
+config/tokens/
 *.env
 
 # Downloaded voice / ML weights & generated media
@@ -20,8 +21,11 @@ assets/voices/*.onnx.json
 assets/voices/*.bin
 assets/audio/*.wav
 assets/audio/sfx/*.wav
+assets/audio/sfx_v2/*.wav
 assets/demos/*/*.mp4
 assets/screenshots/*/*.png
+output/*.events.json
+output/publish_packs/publish_log.json
 
 # OS
 Thumbs.db

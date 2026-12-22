@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-22T18:38:49.403727+00:00",
+  "brand": "NTM Soft",
+  "handle": "@ntmsoft",
+  "app_key": "clipcut",
+  "display_name": "ClipCut",
+  "repo_url": "https://github.com/NTMatias/clipcut",
+  "video_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Video-Engine\\output\\clipcut_joya_interactiva_vertical_20261222_181619_131914.mp4",
+  "youtube": {
+    "title": "¿Discord te rechazó el clip? Arréglalo en 1 clic con ClipCut #Shorts",
+    "description": "¿Cansado de que Discord o WhatsApp te rechacen videos por pesar demasiado?\n\nClipCut es una app GRATIS, open source y sin marcas de agua para Windows (escrita en Rust) que comprime y recorta tus clips directo en tu PC, sin subir archivos a ninguna web.\n\n✅ Presets listos: Discord (<10 MB), WhatsApp (<25 MB) y GIF HD\n✅ Convierte cualquier clip a vertical 9:16 o cuadrado 1:1\n✅ Control de velocidad (0.5x–2x) y audio\n✅ Recorte sin pérdida cuando el formato lo permite\n✅ 100% local (usa FFmpeg en tu Windows)\n\nDescárgalo gratis en GitHub:\nhttps://github.com/NTMatias/clipcut\n\nMás apps ultraligeras en NTM Soft (@ntmsoft):\nhttps://github.com/NTMatias\n\n#ClipCut #Discord #Windows #OpenSource #Rust #EdicionDeVideo #NTMSoft #Shorts",
+    "tags": [
+      "clipcut",
+      "discord 10mb",
+      "comprimir video gratis",
+      "windows",
+      "open source",
+      "rust",
+      "ffmpeg",
+      "ntm soft",
+      "shorts"
+    ],
+    "category_id": "28",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/clipcut (Solo Windows + FFmpeg). ¿Qué otra función te gustaría que agreguemos?"
+  },
+  "tiktok": {
+    "caption": "¿Discord te rechazó el clip por pesado? 😩 Arréglalo en 1 clic directo en tu PC sin subir nada a ninguna web. Gratis, sin marca de agua y open source. Link en el perfil (@ntmsoft) 🔗 #ClipCut #Discord #Windows #PCGaming #OpenSource #TechES #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/clipcut (Solo Windows + FFmpeg). ¿Qué otra función te gustaría que agreguemos?"
+  },
+  "instagram": {
+    "caption": "¿Discord o WhatsApp te rechazaron el video por pesar demasiado? 😩\n\nCon ClipCut (gratis y open source para Windows) lo arreglas en segundos directo en tu PC:\n• Presets Discord (<10 MB) y WhatsApp (<25 MB)\n• Pasa cualquier clip a 9:16 para Reels/TikTok\n• Velocidad 0.5x–2x y exportación GIF HD\n• Sin anuncios ni marcas de agua\n\nDescárgalo gratis en el enlace de nuestra bio (github.com/NTMatias/clipcut) y guárdalo para tu próximo clip 🚀\n\n#ClipCut #Windows #OpenSource #Discord #EdicionDeVideo #TechTips #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/clipcut (Solo Windows + FFmpeg). ¿Qué otra función te gustaría que agreguemos?"
+  }
+}

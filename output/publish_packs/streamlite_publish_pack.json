@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-22T18:38:49.404795+00:00",
+  "brand": "NTM Soft",
+  "handle": "@ntmsoft",
+  "app_key": "streamlite",
+  "display_name": "StreamLite",
+  "repo_url": "https://github.com/NTMatias/streamlite",
+  "video_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Video-Engine\\output\\streamlite_dolor_a_prueba_vertical_20261222_183628.mp4",
+  "youtube": {
+    "title": "Graba pantalla y haz stream SIN lag en PCs modestas | StreamLite #Shorts",
+    "description": "¿Tu grabador de pantalla te come la RAM y te baja los FPS mientras juegas?\n\nStreamLite es una app minimalista, GRATIS y open source para Windows (escrita en Rust con FFmpeg) diseñada para grabar y transmitir directo a RTMP usando pocos recursos.\n\n✅ Captura de pantalla y audio con medidores en vivo\n✅ Pensado para grabación local y streaming RTMP\n✅ Interfaz limpia, minimalista y rápida\n✅ Sin anuncios ni marcas de agua\n✅ Gratis y código abierto\n\nDescárgalo gratis en GitHub:\nhttps://github.com/NTMatias/streamlite\n\nMás apps ultraligeras en NTM Soft (@ntmsoft):\nhttps://github.com/NTMatias\n\n#StreamLite #GrabarPantalla #Streaming #PCGaming #PCBajosRecursos #OpenSource #Rust #NTMSoft #Shorts",
+    "tags": [
+      "streamlite",
+      "grabar pantalla sin lag",
+      "alternativa obs ligera",
+      "streaming rtmp",
+      "pc bajos recursos",
+      "windows",
+      "open source",
+      "rust",
+      "ntm soft",
+      "shorts"
+    ],
+    "category_id": "28",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/streamlite ¿Lo usarías para grabar clips o hacer directo?"
+  },
+  "tiktok": {
+    "caption": "Si grabar pantalla te congela el juego, prueba StreamLite ⚡ Minimalista, para grabar y transmitir RTMP sin cargar tu PC. Gratis y open source. Link en el perfil (@ntmsoft) 🔗 #StreamLite #GrabarPantalla #PCGaming #OBS #OpenSource #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/streamlite ¿Lo usarías para grabar clips o hacer directo?"
+  },
+  "instagram": {
+    "caption": "¿Grabar pantalla te mata los FPS? 🎮\n\nStreamLite es nuestra app minimalista, gratis y open source para Windows (Rust + FFmpeg):\n• Captura de pantalla y audio con medidores en vivo\n• Grabación local y streaming RTMP\n• Interfaz limpia y sin bloat innecesario\n• Sin marcas de agua ni suscripciones\n\nDescarga oficial en nuestra bio (github.com/NTMatias/streamlite) 🚀\n\n#StreamLite #GrabarPantalla #Streaming #PCGaming #OpenSource #Windows #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/streamlite ¿Lo usarías para grabar clips o hacer directo?"
+  }
+}

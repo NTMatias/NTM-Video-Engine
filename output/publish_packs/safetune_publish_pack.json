@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-22T18:38:49.403727+00:00",
+  "brand": "NTM Soft",
+  "handle": "@ntmsoft",
+  "app_key": "safetune",
+  "display_name": "SafeTune",
+  "repo_url": "https://github.com/NTMatias/safetune",
+  "video_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Video-Engine\\output\\safetune_pulso_editorial_vertical_20261222_183405.mp4",
+  "youtube": {
+    "title": "Optimiza Windows SIN miedo a romper nada | SafeTune (Gratis) #Shorts",
+    "description": "¿Tu Windows está lento y lleno de anuncios, pero te da miedo usar optimizadores raros?\n\nSafeTune es una herramienta GRATIS, open source (licencia MIT) y ultraligera para Windows escrita en Rust. Simula cada cambio antes de aplicarlo y guarda una copia JSON reversible.\n\n✅ 38 tweaks HKCU verificables y reversibles\n✅ Modo Dry-Run (simular primero antes de tocar nada)\n✅ Perfiles listos: PC Modesta (4–8 GB), Gaming Seguro, Anti-IA y Power User\n✅ Snapshots JSON para revertir en 1 clic\n✅ Sin anuncios ni programas basura\n\nDescárgalo gratis en GitHub:\nhttps://github.com/NTMatias/safetune\n\nMás apps ultraligeras en NTM Soft (@ntmsoft):\nhttps://github.com/NTMatias\n\n#SafeTune #OptimizarWindows #Windows11 #PCModesta #OpenSource #Rust #NTMSoft #Shorts",
+    "tags": [
+      "safetune",
+      "optimizar windows 11",
+      "optimizar windows 10",
+      "pc bajos recursos",
+      "tweaks reversibles",
+      "open source",
+      "rust",
+      "ntm soft",
+      "shorts"
+    ],
+    "category_id": "28",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/safetune ¿Qué PC tienes (RAM/CPU)?"
+  },
+  "tiktok": {
+    "caption": "Optimiza Windows SIN miedo a romper tu PC 🛡️ SafeTune simula todo primero y tiene copia automática para revertir en 1 clic. 100% gratis y open source. Link en el perfil (@ntmsoft) 🔗 #SafeTune #Windows11 #OptimizarPC #PCBajosRecursos #OpenSource #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/safetune ¿Qué PC tienes (RAM/CPU)?"
+  },
+  "instagram": {
+    "caption": "¿Quieres un Windows más limpio sin arriesgar tu PC? 🛡️\n\nSafeTune es gratis, open source (MIT) y está escrito en Rust:\n• 38 tweaks HKCU reversibles\n• Simula cada cambio antes de aplicarlo (Dry-Run)\n• Perfiles: PC Modesta, Gaming Seguro y Anti-IA\n• Snapshots JSON para volver atrás en 1 clic\n\nDescarga oficial en el enlace de nuestra bio (github.com/NTMatias/safetune) 💾\n\n#SafeTune #Windows11 #OptimizarWindows #PCModesta #OpenSource #TechES #NTMSoft",
+    "pinned_comment": "Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/safetune ¿Qué PC tienes (RAM/CPU)?"
+  }
+}

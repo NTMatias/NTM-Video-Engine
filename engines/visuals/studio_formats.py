@@ -254,168 +254,305 @@ def _build_beat_html_js(
         _sfx("swipe", f0, -1.0)
 
     # ==================================================================
-    # FORMAT A: pulso_editorial (SafeTune)
+    # FORMAT A: pulso_editorial (SafeTune) — HYPER-KINETIC DOPAMINE v4.3
     # ==================================================================
     if k == "split_pain_vs_speed":
+        err_f = f0 + 28
+        pop2_f = min(f1 - 18, f0 + max(56, int(dur_f * 0.54)))
+        for tf in range(f0 + 6, err_f, 5):
+            _sfx("tick", tf, 0.5)
         html_body = f"""
         <div class="pe-split-wrap" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(244,63,94,0.52)")}
           {sparks}
           <div class="pe-card-pain" id="pe-pain-{idx}" data-ui="1">
             <div class="pe-alert-tag">⚠ Windows saturado</div>
             <div class="pe-pain-title">Lento y lleno de anuncios</div>
             <div class="pe-bar-track"><div class="pe-bar-red" id="pe-bar-{idx}"></div></div>
           </div>
-          <div class="pe-clean-title" id="pe-clean-{idx}">¿Y miedo a <span class="c-emerald">romper</span> tu PC?</div>
+          <div class="pe-clean-title" id="pe-clean-{idx}">{_kinetic_words_html("¿Y miedo a romper tu PC?", f"pe-cl-{idx}")}</div>
+          <div class="pe-safe-badge" id="pe-sb-{idx}" data-ui="1">38 TWEAKS REVERSIBLES</div>
+          <div class="sf-ripple" id="pe-erip-{idx}" style="border-color:#F43F5E;"></div>
+          {_spark_burst_html(f"pe-ebr-{idx}", "#F43F5E")}
         </div>
         """
-        js += [
+        js += _ji_fx_layers_js(idx, f0, f1) + [
             f"D.squashLand(M, '#pe-pain-{idx}', {f0}, {{ dropY: -50, enterFrames: 7 }});",
-            f"M.kf('#pe-bar-{idx}', 'scaleX', [[{f0 + 4}, 0.20, 'cruise'], [{f0 + 28}, 0.95, 'whip']]);",
-            f"M.kf('#pe-pain-{idx}', 'x', [[{f0 + 26}, 0, 'cruise'], [{f0 + 28}, -14, 'cruise'], [{f0 + 30}, 14, 'cruise'], [{f0 + 32}, 0, 'softLand']]);",
-            f"D.oversizeArrival(M, '#pe-clean-{idx}', {f0 + 14}, 1.52, {{ frames: 8, ease: 'crashIn' }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.45, 0.11);",
+            f"M.kf('#pe-bar-{idx}', 'scaleX', [[{f0 + 4}, 0.20, 'cruise'], [{err_f - 1}, 0.96, 'whip']]);",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {err_f}, 0.36);",
+            f"D.cameraPunch(M, '#scene-{idx}', {err_f}, 14);",
+            f"D.rippleBurst(M, '#pe-erip-{idx}', {err_f + 1}, {int(w * 0.5)}, {int(h * 0.30)}, 240);",
+            f"D.spawnClickBurst(M, '#pe-ebr-{idx}', {err_f + 1}, {int(w * 0.5)}, {int(h * 0.30)});",
+            f"M.kf('#pe-pain-{idx}', 'x', [[{err_f}, 0, 'cruise'], [{err_f + 2}, -22, 'cruise'], [{err_f + 4}, 22, 'cruise'], [{err_f + 6}, -12, 'cruise'], [{err_f + 8}, 0, 'softLand']]);",
+            f"D.overlapGroup(M, '#pe-cl-{idx} .kw', {f0 + 18}, 4, {{ fromY: 36, fromScale: 1.42, frames: 6 }});",
+            f"D.oversizeArrival(M, '#pe-sb-{idx}', {pop2_f}, 1.85, {{ frames: 7, fromRotation: -3, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#pe-sb-{idx}', {pop2_f + 9}, {f1}, 14, 1.08);",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {pop2_f + 1}, 0.24);",
+            f"D.cameraPunch(M, '#scene-{idx}', {pop2_f + 1}, 9);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.45, 0.12);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("error", err_f, 1.5)
+        _sfx("slam", err_f + 1, 1.5)
+        _sfx("pop", pop2_f, 1.5)
+        _sfx("ding", pop2_f + 2, 1.0)
 
     elif k == "app_full_hero":
-        badges = "".join(f'<div class="pe-chip" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
+        badge_list = beat.badges[:3]
+        badges = "".join(
+            f'<div class="pe-chip" id="pe-ch-{idx}-{bi}" data-ui="1">{_esc(b)}</div>'
+            for bi, b in enumerate(badge_list)
+        )
+        eq_bars = "".join(
+            f'<div class="ji-eq-bar" id="pe-eq-{idx}-{ei}" style="background:{accent if ei % 2 == 0 else sec};"></div>'
+            for ei in range(16)
+        )
+        b_times = [
+            f0 + min(24, int(dur_f * 0.24)),
+            f0 + min(52, int(dur_f * 0.50)),
+            f0 + min(80, int(dur_f * 0.74)),
+        ]
         html_body = f"""
-        <div class="sf-stage" id="wrap-{idx}">
+        <div class="sf-stage pe-dark-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(16,185,129,0.50)")}
           {sparks}
+          <div class="pe-hero-halo" id="pe-hl-{idx}" aria-hidden="true"></div>
           <div class="pe-hero-head" id="pe-hh-{idx}"><span class="c-emerald">{_esc(beat.headline)}</span></div>
-          <div class="pe-hero-sub" id="pe-hs-{idx}">{_esc(beat.subtext)}</div>
+          <div class="pe-hero-sub" id="pe-hs-{idx}">{_kinetic_words_html(beat.subtext, f"pe-hs-{idx}")}</div>
           <div class="pe-app-shell sf-sheen-host" id="pe-app-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-app-img" src="{shot_rel or ''}" alt="SafeTune" />
+            <div class="ji-eq-row" aria-hidden="true">{eq_bars}</div>
             <div class="sf-sheen" id="pe-shn-{idx}" aria-hidden="true"></div>
           </div>
           <div class="pe-chip-row" id="pe-chips-{idx}">{badges}</div>
+          {_spark_burst_html(f"pe-hbr0-{idx}", accent)}
+          {_spark_burst_html(f"pe-hbr1-{idx}", sec)}
+          {_spark_burst_html(f"pe-hbr2-{idx}", "#22C55E")}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#pe-hh-{idx}', {f0}, 1.62, {{ frames: 8, ease: 'crashIn' }});",
-            f"D.squashLand(M, '#pe-app-{idx}', {f0 + 4}, {{ dropY: 80, enterFrames: 8 }});",
-            f"M.kf('#pe-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.screenFlash(M, '#ji-fl-{idx}', {f0}, 0.34);",
+            f"D.oversizeArrival(M, '#pe-hh-{idx}', {f0}, 1.78, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#pe-hl-{idx}', {f0}, {f1}, 22, 1.22);",
+            f"D.overlapGroup(M, '#pe-hs-{idx} .kw', {f0 + 4}, 3, {{ fromY: 22, fromScale: 1.25, frames: 6 }});",
+            f"D.squashLand(M, '#pe-app-{idx}', {f0 + 4}, {{ dropY: 75, enterFrames: 8 }});",
+            f"M.kf('#pe-app-{idx}', 'scale', [[{f0 + 13}, 1.0, 'cruise'], [{f1}, 1.07, 'cruise']]);",
             _sheen_js(f"#pe-shn-{idx}", f0 + 8, f1),
-            f"D.overlapGroup(M, '#pe-chips-{idx} .pe-chip', {f0 + 14}, 4, {{ fromY: 44, fromScale: 0.88 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+            f"D.cameraPunch(M, '#scene-{idx}', {f0 + 2}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        for ei in range(16):
+            kfs = []
+            step_f = max(4, (f1 - f0) // 10)
+            for si, sf in enumerate(range(f0, f1 + 1, step_f)):
+                hv = 0.25 + 0.75 * abs(((ei * 7 + si * 5) % 11) / 10.0)
+                kfs.append(f"[{sf}, {hv:.2f}, 'softInOut']")
+            if len(kfs) >= 2:
+                js.append(f"M.kf('#pe-eq-{idx}-{ei}', 'scaleY', [{', '.join(kfs)}]);")
+        _sfx("slam", f0 + 1, 1.5)
+        _sfx("swipe", f0 + 4, 0.0)
+        for bi in range(len(badge_list)):
+            bt = b_times[bi]
+            bx = int(w * (0.24 + bi * 0.26))
+            by = int(h * 0.67)
+            js += [
+                f"D.oversizeArrival(M, '#pe-ch-{idx}-{bi}', {bt}, 2.0, {{ frames: 6, fromRotation: {-7 if bi % 2 == 0 else 7}, ease: 'crashIn' }});",
+                f"D.spawnClickBurst(M, '#pe-hbr{bi}-{idx}', {bt + 1}, {bx}, {by});",
+                f"D.cameraPunch(M, '#scene-{idx}', {bt + 1}, 8);",
+            ]
+            _sfx("pop" if bi < 2 else "ding", bt, 1.5)
+            _sfx("slam", bt + 1, -0.5)
 
     elif k == "light_flash_macro_zoom":
-        # Crisp Pillow crop of SafeTune's 5 profiles — ZERO clipped text!
-        c1 = f0 + max(18, int(dur_f * 0.38))
-        c2 = f0 + max(34, int(dur_f * 0.70))
+        # EXACT grid-measured Pillow crop of SafeTune's 5 profiles:
+        #   PC Modesta 'Cargar y simular'  -> left:87.5% top:28.5% width:10% height:9%
+        #   Ultra Clean 'Cargar y simular' -> left:38.5% top:87%   width:9.5% height:8.5%
+        c1 = f0 + max(18, int(dur_f * 0.28))
+        c2 = f0 + max(38, int(dur_f * 0.60))
         html_body = f"""
         <div class="sf-stage pe-light-scene" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(16,185,129,0.42)")}
           {sparks}
-          <div class="pe-flash-word" id="pe-fw-{idx}">{_esc(beat.headline)}</div>
+          <div class="pe-flash-word" id="pe-fw-{idx}">{_kinetic_words_html(beat.headline, f"pe-fw-{idx}")}</div>
           <div class="pe-flash-sub" id="pe-fs-{idx}">{_esc(beat.subtext)}</div>
           <div class="sf-crop-card pe-crop-card sf-sheen-host" id="pe-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-crop-img" src="{crop_src}" alt="SafeTune perfiles reales" />
-            <div class="sf-focus-ring" id="pe-fr1-{idx}" style="left:51%;top:17%;width:48%;height:26%;border-color:{accent};"></div>
-            <div class="sf-focus-ring" id="pe-fr2-{idx}" style="left:2%;top:71%;width:48%;height:26%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="pe-fr1-{idx}" style="left:87.5%;top:28.5%;width:10%;height:9%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="pe-fr2-{idx}" style="left:38.5%;top:87%;width:9.5%;height:8.5%;border-color:#059669;"></div>
             <div class="sf-ripple" id="pe-rip1-{idx}" style="border-color:{accent};"></div>
-            <div class="sf-ripple" id="pe-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="pe-rip1b-{idx}" style="border-color:#111827;"></div>
+            {_spark_burst_html(f"pe-br1-{idx}", accent)}
+            <div class="sf-ripple" id="pe-rip2-{idx}" style="border-color:#059669;"></div>
+            <div class="sf-ripple" id="pe-rip2b-{idx}" style="border-color:#111827;"></div>
+            {_spark_burst_html(f"pe-br2-{idx}", "#059669")}
             <div class="sf-sheen" id="pe-msh-{idx}" aria-hidden="true"></div>
             {_svg_cursor(f"pe-cur-{idx}", accent)}
           </div>
           <div class="sf-pill-row" id="pe-pr-{idx}">
-            <div class="pe-tag-pill" data-ui="1">PC Modesta</div>
-            <div class="pe-tag-pill" data-ui="1">Simular primero</div>
+            <div class="pe-tag-pill" id="pe-tp1-{idx}" data-ui="1">PC Modesta</div>
+            <div class="pe-tag-pill" id="pe-tp2-{idx}" data-ui="1">Simular primero</div>
           </div>
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#pe-fw-{idx}', {f0}, 1.85, {{ frames: 8, ease: 'crashIn' }});",
-            f"D.squashLand(M, '#pe-mf-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 8 }});",
-            _sheen_js(f"#pe-msh-{idx}", f0 + 10, f1),
-            f"D.oversizeArrival(M, '#pe-fr1-{idx}', {c1}, 1.28, {{ frames: 7, hideAt: {c2 - 2} }});",
-            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 180, y: 540 }}, '#pe-fr1-{idx}', {f0 + 10}, 14, {c1}, {{ rippleEl: '#pe-rip1-{idx}', rippleSize: 120, pressTarget: false }});",
-            f"D.oversizeArrival(M, '#pe-fr2-{idx}', {c2}, 1.28, {{ frames: 7 }});",
-            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 760, y: 240 }}, '#pe-fr2-{idx}', {c1 + 10}, 14, {c2}, {{ rippleEl: '#pe-rip2-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
-            f"D.overlapGroup(M, '#pe-pr-{idx} .pe-tag-pill', {f0 + 16}, 6, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#pe-fw-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.5, frames: 6 }});",
+            f"D.squashLand(M, '#pe-mf-{idx}', {f0 + 4}, {{ dropY: 65, enterFrames: 7 }});",
+            _sheen_js(f"#pe-msh-{idx}", f0 + 9, f1),
+            f"D.oversizeArrival(M, '#pe-fr1-{idx}', {max(f0 + 4, c1 - 5)}, 1.32, {{ frames: 5, hideAt: {c2 - 3} }});",
+            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 240, y: 520 }}, '#pe-fr1-{idx}', {f0 + 8}, {max(10, c1 - f0 - 8)}, {c1}, {{ rippleEl: '#pe-rip1-{idx}', rippleEl2: '#pe-rip1b-{idx}', burstEl: '#pe-br1-{idx}', rippleSize: 185, flashRing: '#pe-fr1-{idx}', flashFill: 'rgba(16,185,129,0.52)', flashGlow: '{accent}', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.30, pressTarget: false }});",
+            f"D.oversizeArrival(M, '#pe-tp1-{idx}', {c1 + 2}, 1.9, {{ frames: 6, fromRotation: -6, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c1 + 1}, 9);",
+            f"D.oversizeArrival(M, '#pe-fr2-{idx}', {c2 - 5}, 1.32, {{ frames: 5 }});",
+            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 760, y: 240 }}, '#pe-fr2-{idx}', {c1 + 8}, {max(10, c2 - c1 - 8)}, {c2}, {{ rippleEl: '#pe-rip2-{idx}', rippleEl2: '#pe-rip2b-{idx}', burstEl: '#pe-br2-{idx}', rippleSize: 185, flashRing: '#pe-fr2-{idx}', flashFill: 'rgba(16,185,129,0.56)', flashGlow: '#10B981', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.34, hideAt: {f1}, pressTarget: false }});",
+            f"D.oversizeArrival(M, '#pe-tp2-{idx}', {c2 + 2}, 1.9, {{ frames: 6, fromRotation: 6, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c2 + 1}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("pop", f0 + 4, 0.5)
+        _sfx("click", c1, 2.0)
+        _sfx("ding", c1 + 2, 1.0)
+        _sfx("click", c2, 2.0)
+        _sfx("ding", c2 + 2, 1.0)
 
     elif k == "app_pan_showcase":
-        chips = "".join(f'<div class="pe-tag-pill" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
-        c1 = f0 + max(18, int(dur_f * 0.42))
+        # EXACT grid-measured button: Gaming Seguro 'Cargar y simular' -> left:38.5% top:58% width:9.5% height:8.5%
+        chip_list = beat.badges[:3]
+        chips = "".join(
+            f'<div class="pe-tag-pill" id="pe-pt-{idx}-{ci}" data-ui="1">{_esc(b)}</div>'
+            for ci, b in enumerate(chip_list)
+        )
+        c1 = f0 + max(18, int(dur_f * 0.34))
+        c_times = [f0 + min(22, int(dur_f * 0.22)), c1 + 4, min(f1 - 14, c1 + max(24, int(dur_f * 0.34)))]
         html_body = f"""
-        <div class="sf-stage" id="wrap-{idx}">
+        <div class="sf-stage pe-dark-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(16,185,129,0.50)")}
           {sparks}
-          <div class="pe-mid-head" id="pe-mh-{idx}">{_esc(beat.headline)}</div>
+          <div class="pe-mid-head" id="pe-mh-{idx}">{_kinetic_words_html(beat.headline, f"pe-mh-{idx}")}</div>
           <div class="sf-crop-card pe-crop-dark sf-sheen-host" id="pe-pf-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-crop-img" src="{crop_src}" alt="SafeTune botones claros" />
-            <div class="sf-focus-ring" id="pe-pfr-{idx}" style="left:2%;top:44%;width:48%;height:26%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="pe-pfr-{idx}" style="left:38.5%;top:58%;width:9.5%;height:8.5%;border-color:{accent};"></div>
             <div class="sf-ripple" id="pe-prip-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="pe-prip2-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"pe-pbr-{idx}", accent)}
             <div class="sf-sheen" id="pe-psh-{idx}" aria-hidden="true"></div>
             {_svg_cursor(f"pe-pcur-{idx}", accent)}
           </div>
           <div class="pe-tag-row" id="pe-tr-{idx}">{chips}</div>
+          {_spark_burst_html(f"pe-tbr-{idx}", sec)}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#pe-mh-{idx}', {f0}, 1.48, {{ frames: 8 }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#pe-mh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
             f"D.squashLand(M, '#pe-pf-{idx}', {f0 + 3}, {{ dropY: -50, enterFrames: 8 }});",
-            f"M.kf('#pe-pf-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.05, 'cruise']]);",
             _sheen_js(f"#pe-psh-{idx}", f0 + 8, f1),
-            f"D.oversizeArrival(M, '#pe-pfr-{idx}', {c1}, 1.25, {{ frames: 7 }});",
-            f"D.arcCursorToEl(M, '#pe-pcur-{idx}', {{ x: 820, y: 180 }}, '#pe-pfr-{idx}', {f0 + 12}, 16, {c1}, {{ rippleEl: '#pe-prip-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
-            f"D.overlapGroup(M, '#pe-tr-{idx} .pe-tag-pill', {f0 + 14}, 5, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+            f"D.oversizeArrival(M, '#pe-pfr-{idx}', {max(f0 + 4, c1 - 5)}, 1.32, {{ frames: 5 }});",
+            f"D.arcCursorToEl(M, '#pe-pcur-{idx}', {{ x: 820, y: 180 }}, '#pe-pfr-{idx}', {f0 + 10}, {max(12, c1 - f0 - 10)}, {c1}, {{ rippleEl: '#pe-prip-{idx}', rippleEl2: '#pe-prip2-{idx}', burstEl: '#pe-pbr-{idx}', rippleSize: 190, flashRing: '#pe-pfr-{idx}', flashFill: 'rgba(16,185,129,0.52)', flashGlow: '{accent}', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.34, hideAt: {f1}, pressTarget: false }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c1 + 1}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("pop", f0 + 3, 0.5)
+        _sfx("click", c1, 2.0)
+        _sfx("ding", c1 + 2, 1.0)
+        for ci in range(len(chip_list)):
+            ct = c_times[ci]
+            js += [
+                f"D.oversizeArrival(M, '#pe-pt-{idx}-{ci}', {ct}, 1.9, {{ frames: 6, fromRotation: {-6 if ci % 2 == 0 else 6}, ease: 'crashIn' }});",
+            ]
+            _sfx("pop" if ci < 2 else "ding", ct, 1.2)
+        js.append(f"D.spawnClickBurst(M, '#pe-tbr-{idx}', {c_times[-1] + 1}, {int(w * 0.5)}, {int(h * 0.67)});")
 
     elif k == "rollback_shield_payoff":
+        t_c1 = f0 + min(26, int(dur_f * 0.28))
+        t_c2 = f0 + min(56, int(dur_f * 0.56))
         html_body = f"""
         <div class="sf-stage pe-light-scene" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(16,185,129,0.48)")}
           {sparks}
-          <div class="pe-mid-head pe-ink-dark" id="pe-rh-{idx}">{_esc(beat.headline)}</div>
+          <div class="pe-mid-head pe-ink-dark" id="pe-rh-{idx}">{_kinetic_words_html(beat.headline, f"pe-rh-{idx}")}</div>
           <div class="pe-shield-box" id="pe-sh-{idx}" data-ui="1">
-            {_svg_shield(accent, 148)}
+            <div id="pe-shic-{idx}">{_svg_shield(accent, 148)}</div>
             <div class="pe-undo-row" id="pe-ur-{idx}">{_svg_undo("#111827", 50)}<span>{_esc(beat.subtext)}</span></div>
           </div>
           <div class="pe-proof-row" id="pe-pr-{idx}">
-            <div class="pe-proof-chip" data-ui="1">✓ Copia automática</div>
-            <div class="pe-proof-chip" data-ui="1">✓ 1 clic para volver</div>
+            <div class="pe-proof-chip" id="pe-pc1-{idx}" data-ui="1">✓ Copia automática</div>
+            <div class="pe-proof-chip" id="pe-pc2-{idx}" data-ui="1">✓ 1 clic para volver</div>
           </div>
+          {_spark_burst_html(f"pe-shbr-{idx}", accent)}
+          <div class="sf-ripple" id="pe-shrip-{idx}" style="border-color:{accent};"></div>
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#pe-rh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
-            f"D.squashLand(M, '#pe-sh-{idx}', {f0 + 4}, {{ dropY: -80, enterFrames: 8 }});",
-            f"D.squashPress(M, '#pe-sh-{idx}', {f0 + 24}, {{ scaleX: 1.09, scaleY: 0.90, yDip: 8 }});",
-            f"D.overlapGroup(M, '#pe-pr-{idx} .pe-proof-chip', {f0 + 14}, 5, {{ fromY: 38 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.4, 0.11);",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#pe-rh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.45, frames: 6 }});",
+            f"D.squashLand(M, '#pe-sh-{idx}', {f0 + 4}, {{ dropY: -78, enterFrames: 8 }});",
+            f"D.pulseBeacon(M, '#pe-shic-{idx}', {f0 + 14}, {f1}, 18, 1.09);",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {f0 + 12}, 0.34);",
+            f"D.rippleBurst(M, '#pe-shrip-{idx}', {f0 + 12}, {int(w * 0.5)}, {int(h * 0.41)}, 250);",
+            f"D.spawnClickBurst(M, '#pe-shbr-{idx}', {f0 + 12}, {int(w * 0.5)}, {int(h * 0.41)});",
+            f"D.cameraPunch(M, '#scene-{idx}', {f0 + 12}, 11);",
+            f"D.oversizeArrival(M, '#pe-pc1-{idx}', {t_c1}, 1.9, {{ frames: 6, fromRotation: -5, ease: 'crashIn' }});",
+            f"D.oversizeArrival(M, '#pe-pc2-{idx}', {t_c2}, 1.9, {{ frames: 6, fromRotation: 5, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {t_c2 + 1}, 8);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.4, 0.12);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("ding", f0 + 12, 1.5)
+        _sfx("pop", t_c1, 1.2)
+        _sfx("chime", t_c2, 1.2)
 
     elif k == "editorial_cta":
-        click_f = max(f0 + 14, f1 - 22)
+        click_f = f0 + max(26, int(dur_f * 0.56))
+        pop_f = min(f1 - 10, click_f + 4)
         html_body = f"""
-        <div class="sf-stage" id="wrap-{idx}">
+        <div class="sf-stage pe-dark-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(16,185,129,0.58)")}
           {sparks}
-          <div class="pe-cta-q" id="pe-cq-{idx}">{_esc(beat.headline)}</div>
+          <div class="ji-cta-top-tag" id="pe-ctag-{idx}" data-ui="1">GRATIS EN GITHUB</div>
+          <div class="pe-cta-q" id="pe-cq-{idx}">{_kinetic_words_html(beat.headline, f"pe-cq-{idx}")}</div>
           <div class="pe-cta-pill" id="pe-cpill-{idx}" data-ui="1">
             <span class="pe-dot-live" aria-hidden="true"></span>
             <span>{_esc(beat.badges[0] if beat.badges else plan.github_url)}</span>
           </div>
           <div class="pe-cta-note" id="pe-cn-{idx}">{_esc(beat.subtext)}</div>
+          <div class="ji-cta-boom" id="pe-cbm-{idx}" data-ui="1">¡GRATIS Y OPEN SOURCE!</div>
+          <div class="sf-ripple" id="pe-crip-{idx}" style="border-color:{accent};"></div>
+          <div class="sf-ripple" id="pe-crip2-{idx}" style="border-color:#FFFFFF;"></div>
+          {_spark_burst_html(f"pe-cbr-{idx}", accent)}
           {_svg_cursor(f"pe-ctacur-{idx}", accent)}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#pe-cq-{idx}', {f0}, 1.55, {{ frames: 8, ease: 'crashIn' }});",
-            f"D.squashLand(M, '#pe-cpill-{idx}', {f0 + 6}, {{ dropY: 50, enterFrames: 8 }});",
-            f"D.anticipateLaunch(M, '#pe-cn-{idx}', {f0 + 12}, 0, 34, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursorToEl(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.86)}, y: {int(h * 0.72)} }}, '#pe-cpill-{idx}', {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#pe-cq-{idx} .kw', {f0}, 4, {{ fromY: 44, fromScale: 1.45, frames: 7 }});",
+            f"D.oversizeArrival(M, '#pe-ctag-{idx}', {f0 + 4}, 1.75, {{ frames: 6, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#pe-cpill-{idx}', {f0 + 10}, {{ dropY: 52, enterFrames: 8 }});",
+            f"D.pulseBeacon(M, '#pe-cpill-{idx}', {f0 + 28}, {max(f0 + 30, click_f - 2)}, 14, 1.07);",
+            f"D.anticipateLaunch(M, '#pe-cn-{idx}', {f0 + 16}, 0, 32, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursorToEl(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.86)}, y: {int(h * 0.72)} }}, '#pe-cpill-{idx}', {max(f0 + 12, click_f - 18)}, 16, {click_f}, {{ rippleEl: '#pe-crip-{idx}', rippleEl2: '#pe-crip2-{idx}', burstEl: '#pe-cbr-{idx}', rippleSize: 210, flashRing: '#pe-cpill-{idx}', flashFill: '#22C55E', flashGlow: '#10B981', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.48, hideAt: {f1} }});",
+            f"D.oversizeArrival(M, '#pe-cbm-{idx}', {pop_f}, 1.48, {{ frames: 7, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#pe-cbm-{idx}', {pop_f + 8}, {f1}, 12, 1.08);",
+            f"D.cameraPunch(M, '#scene-{idx}', {click_f + 1}, 12);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.12);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("tick", f0 + 5, 0.5)
+        _sfx("pop", f0 + 11, 1.0)
+        _sfx("click", click_f, 2.5)
+        _sfx("slam", click_f + 1, 1.5)
+        _sfx("chime", click_f + 3, 1.5)
 
     # ==================================================================
-    # FORMAT B: dolor_a_prueba (StreamLite)
+    # FORMAT B: dolor_a_prueba (StreamLite) — HYPER-KINETIC DOPAMINE v4.3
     # ==================================================================
     elif k == "lag_window_pain_sim":
+        err_f = f0 + 36
+        pop2_f = min(f1 - 16, err_f + 22)
+        for tf in range(f0 + 6, err_f, 5):
+            _sfx("tick", tf, 0.5)
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(255,77,46,0.60)")}
           {sparks}
-          <div class="dp-hook-head" id="dp-hh-{idx}">{_esc(beat.headline)}</div>
+          <div class="dp-hook-head" id="dp-hh-{idx}">{_kinetic_words_html(beat.headline, f"dp-hh-{idx}")}</div>
           <div class="dp-lag-win" id="dp-win-{idx}" data-ui="1" style="width:{int(w * 0.89)}px;">
             <div class="dp-win-bar">
               <div class="dp-dots"><span></span><span></span><span></span></div>
@@ -430,48 +567,111 @@ def _build_beat_html_js(
               <div class="dp-ram-track"><div class="dp-ram-fill" id="dp-ramfill-{idx}"></div></div>
             </div>
           </div>
+          <div class="dp-lag-stamp" id="dp-ls-{idx}" data-ui="1">¡LAG TOTAL!</div>
+          <div class="sf-ripple" id="dp-erip-{idx}" style="border-color:#FF4D2E;"></div>
+          {_spark_burst_html(f"dp-ebr-{idx}", "#FF4D2E")}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-hh-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#dp-hh-{idx} .kw', {f0}, 4, {{ fromY: 42, fromScale: 1.45, frames: 7 }});",
             f"D.squashLand(M, '#dp-win-{idx}', {f0 + 3}, {{ dropY: -60, enterFrames: 7 }});",
-            f"M.kf('#dp-spin-{idx}', 'rotation', [[{f0}, 0, 'cruise'], [{f1}, 960, 'cruise']]);",
-            f"M.count('#dp-ram-{idx}', {{ from: 22, to: 88, at: {f0 + 6}, frames: {min(36, dur_f - 12)}, round: true, format: v => v + '%' }});",
-            f"M.count('#dp-fps-{idx}', {{ from: 60, to: 19, at: {f0 + 6}, frames: {min(36, dur_f - 12)}, round: true, format: v => String(v) }});",
-            f"M.kf('#dp-ramfill-{idx}', 'scaleX', [[{f0 + 6}, 0.22, 'cruise'], [{f0 + 40}, 0.90, 'whip']]);",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
+            f"M.kf('#dp-spin-{idx}', 'rotation', [[{f0}, 0, 'cruise'], [{f1}, 1260, 'cruise']]);",
+            f"M.count('#dp-ram-{idx}', {{ from: 22, to: 88, at: {f0 + 6}, frames: {max(12, err_f - f0 - 6)}, round: true, format: v => v + '%' }});",
+            f"M.count('#dp-fps-{idx}', {{ from: 60, to: 19, at: {f0 + 6}, frames: {max(12, err_f - f0 - 6)}, round: true, format: v => String(v) }});",
+            f"M.kf('#dp-ramfill-{idx}', 'scaleX', [[{f0 + 6}, 0.22, 'cruise'], [{err_f}, 0.96, 'whip']]);",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {err_f}, 0.44);",
+            f"D.cameraPunch(M, '#scene-{idx}', {err_f}, 16);",
+            f"D.rippleBurst(M, '#dp-erip-{idx}', {err_f + 1}, {int(w * 0.5)}, {int(h * 0.47)}, 250);",
+            f"D.spawnClickBurst(M, '#dp-ebr-{idx}', {err_f + 1}, {int(w * 0.5)}, {int(h * 0.47)});",
+            f"M.kf('#dp-win-{idx}', 'x', [[{err_f}, 0, 'cruise'], [{err_f + 2}, -26, 'cruise'], [{err_f + 4}, 26, 'cruise'], [{err_f + 6}, -14, 'cruise'], [{err_f + 8}, 0, 'softLand']]);",
+            f"D.oversizeArrival(M, '#dp-ls-{idx}', {pop2_f}, 1.9, {{ frames: 6, fromRotation: -6, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#dp-ls-{idx}', {pop2_f + 8}, {f1}, 12, 1.09);",
+            f"D.cameraPunch(M, '#scene-{idx}', {pop2_f + 1}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.12);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("error", err_f, 1.8)
+        _sfx("slam", err_f + 1, 2.0)
+        _sfx("error", pop2_f, 0.8)
+        _sfx("pop", pop2_f + 2, 1.5)
 
     elif k == "app_full_hero_badge":
-        badges = "".join(f'<div class="dp-badge" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
+        badge_list = beat.badges[:3]
+        badges = "".join(
+            f'<div class="dp-badge" id="dp-bg-{idx}-{bi}" data-ui="1">{_esc(b)}</div>'
+            for bi, b in enumerate(badge_list)
+        )
+        eq_bars = "".join(
+            f'<div class="ji-eq-bar" id="dp-eq-{idx}-{ei}" style="background:{accent if ei % 2 == 0 else sec};"></div>'
+            for ei in range(16)
+        )
+        b_times = [
+            f0 + min(24, int(dur_f * 0.24)),
+            f0 + min(52, int(dur_f * 0.50)),
+            f0 + min(80, int(dur_f * 0.74)),
+        ]
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(255,159,28,0.52)")}
           {sparks}
+          <div class="dp-hero-halo" id="dp-hl-{idx}" aria-hidden="true"></div>
           <div class="dp-brand-head" id="dp-bh-{idx}">{_esc(beat.headline)}</div>
-          <div class="dp-hero-sub" id="dp-bs-{idx}">{_esc(beat.subtext)}</div>
+          <div class="dp-hero-sub" id="dp-bs-{idx}">{_kinetic_words_html(beat.subtext, f"dp-bs-{idx}")}</div>
           <div class="dp-app-shell sf-sheen-host" id="dp-app-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-app-img" src="{shot_rel or ''}" alt="StreamLite" />
             <div class="dp-ram-pill" id="dp-rp-{idx}" data-ui="1">{_esc(beat.callout_label)}</div>
+            <div class="ji-eq-row" aria-hidden="true">{eq_bars}</div>
             <div class="sf-sheen" id="dp-shn-{idx}" aria-hidden="true"></div>
           </div>
           <div class="dp-badge-row" id="dp-br-{idx}">{badges}</div>
+          {_spark_burst_html(f"dp-hbr0-{idx}", sec)}
+          {_spark_burst_html(f"dp-hbr1-{idx}", accent)}
+          {_spark_burst_html(f"dp-hbr2-{idx}", "#22C55E")}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-bh-{idx}', {f0}, 1.62, {{ frames: 8, ease: 'crashIn' }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.screenFlash(M, '#ji-fl-{idx}', {f0}, 0.36);",
+            f"D.oversizeArrival(M, '#dp-bh-{idx}', {f0}, 1.8, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#dp-hl-{idx}', {f0}, {f1}, 22, 1.22);",
+            f"D.overlapGroup(M, '#dp-bs-{idx} .kw', {f0 + 4}, 3, {{ fromY: 22, fromScale: 1.25, frames: 6 }});",
             f"D.squashLand(M, '#dp-app-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 8 }});",
-            f"M.kf('#dp-app-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            f"M.kf('#dp-app-{idx}', 'scale', [[{f0 + 13}, 1.0, 'cruise'], [{f1}, 1.07, 'cruise']]);",
             _sheen_js(f"#dp-shn-{idx}", f0 + 8, f1),
-            f"D.oversizeArrival(M, '#dp-rp-{idx}', {f0 + 12}, 1.85, {{ frames: 7, ease: 'crashIn' }});",
-            f"D.overlapGroup(M, '#dp-br-{idx} .dp-badge', {f0 + 15}, 4, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+            f"D.oversizeArrival(M, '#dp-rp-{idx}', {f0 + 12}, 2.0, {{ frames: 6, fromRotation: 5, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#dp-rp-{idx}', {f0 + 20}, {f1}, 16, 1.09);",
+            f"D.cameraPunch(M, '#scene-{idx}', {f0 + 2}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        for ei in range(16):
+            kfs = []
+            step_f = max(4, (f1 - f0) // 10)
+            for si, sf in enumerate(range(f0, f1 + 1, step_f)):
+                hv = 0.25 + 0.75 * abs(((ei * 7 + si * 5) % 11) / 10.0)
+                kfs.append(f"[{sf}, {hv:.2f}, 'softInOut']")
+            if len(kfs) >= 2:
+                js.append(f"M.kf('#dp-eq-{idx}-{ei}', 'scaleY', [{', '.join(kfs)}]);")
+        _sfx("slam", f0 + 1, 1.5)
+        _sfx("swipe", f0 + 4, 0.0)
+        _sfx("ding", f0 + 12, 1.0)
+        for bi in range(len(badge_list)):
+            bt = b_times[bi]
+            bx = int(w * (0.24 + bi * 0.26))
+            by = int(h * 0.67)
+            js += [
+                f"D.oversizeArrival(M, '#dp-bg-{idx}-{bi}', {bt}, 2.0, {{ frames: 6, fromRotation: {-7 if bi % 2 == 0 else 7}, ease: 'crashIn' }});",
+                f"D.spawnClickBurst(M, '#dp-hbr{bi}-{idx}', {bt + 1}, {bx}, {by});",
+                f"D.cameraPunch(M, '#scene-{idx}', {bt + 1}, 8);",
+            ]
+            _sfx("pop" if bi < 2 else "ding", bt, 1.5)
+            _sfx("slam", bt + 1, -0.5)
 
     elif k == "highway_analogy_vs":
+        pop_gpu = min(f1 - 16, f0 + max(42, int(dur_f * 0.56)))
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(34,197,94,0.46)")}
           {sparks}
-          <div class="dp-mid-head" id="dp-ah-{idx}">{_esc(beat.headline)}</div>
+          <div class="dp-mid-head" id="dp-ah-{idx}">{_kinetic_words_html(beat.headline, f"dp-ah-{idx}")}</div>
           <div class="dp-lanes" style="width:{int(w * 0.90)}px;">
             <div class="dp-lane dp-lane-bad" id="dp-lb-{idx}" data-ui="1">
               <div class="dp-lane-hdr"><span>OTROS PROGRAMAS</span><span class="dp-pill-stop">PAUSA</span></div>
@@ -482,52 +682,99 @@ def _build_beat_html_js(
               <div class="dp-road"><div class="dp-runner" id="dp-run-{idx}"></div><div class="dp-stream-line"></div></div>
             </div>
           </div>
+          <div class="ji-bonus-pill" id="dp-gpup-{idx}" data-ui="1">DIRECTO A GPU</div>
+          {_spark_burst_html(f"dp-gpubr-{idx}", "#22C55E")}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-ah-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#dp-ah-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
             f"D.squashLand(M, '#dp-lb-{idx}', {f0 + 4}, {{ dropY: -48, enterFrames: 7 }});",
+            f"M.kf('#dp-lb-{idx}', 'x', [[{f0 + 18}, 0, 'cruise'], [{f0 + 20}, -18, 'cruise'], [{f0 + 22}, 18, 'cruise'], [{f0 + 24}, 0, 'softLand']]);",
             f"D.squashLand(M, '#dp-lg-{idx}', {f0 + 8}, {{ dropY: 48, enterFrames: 7 }});",
-            f"M.kf('#dp-run-{idx}', 'x', [[{f0 + 10}, 0, 'cruise'], [{f0 + 36}, {int(w * 0.72)}, 'whip'], [{f0 + 38}, 0, 'cruise'], [{f0 + 68}, {int(w * 0.72)}, 'whip'], [{f0 + 70}, 0, 'cruise'], [{f1}, {int(w * 0.72)}, 'whip']]);",
+            f"M.kf('#dp-run-{idx}', 'x', [[{f0 + 10}, 0, 'cruise'], [{f0 + 34}, {int(w * 0.72)}, 'whip'], [{f0 + 36}, 0, 'cruise'], [{f0 + 62}, {int(w * 0.72)}, 'whip'], [{f0 + 64}, 0, 'cruise'], [{f1}, {int(w * 0.72)}, 'whip']]);",
+            f"D.oversizeArrival(M, '#dp-gpup-{idx}', {pop_gpu}, 2.0, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.spawnClickBurst(M, '#dp-gpubr-{idx}', {pop_gpu + 1}, {int(w * 0.5)}, {int(h * 0.67)});",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {pop_gpu + 1}, 0.34);",
+            f"D.cameraPunch(M, '#scene-{idx}', {pop_gpu + 1}, 10);",
+            f"D.pulseBeacon(M, '#dp-gpup-{idx}', {pop_gpu + 9}, {f1}, 14, 1.08);",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("error", f0 + 18, 0.8)
+        _sfx("swipe", f0 + 12, 0.5)
+        _sfx("swipe", f0 + 38, 0.5)
+        _sfx("ding", pop_gpu, 1.5)
+        _sfx("slam", pop_gpu + 1, 1.0)
 
     elif k == "app_macro_zoom_click":
-        c1 = f0 + max(18, int(dur_f * 0.40))
-        c2 = f0 + max(32, int(dur_f * 0.72))
+        # EXACT grid-measured Pillow crop of StreamLite controls:
+        #   MEZCLADOR DE AUDIO -> left:1%    top:8%    width:40%   height:80%
+        #   Iniciar Grabación  -> left:77.5% top:28.5% width:21.5% height:11%
+        c1 = f0 + max(18, int(dur_f * 0.28))
+        c2 = f0 + max(38, int(dur_f * 0.58))
+        bonus_f = min(f1 - 14, c2 + 18)
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(255,77,46,0.52)")}
           {sparks}
-          <div class="dp-mid-head" id="dp-mh-{idx}">{_esc(beat.headline)}</div>
+          <div class="dp-mid-head" id="dp-mh-{idx}">{_kinetic_words_html(beat.headline, f"dp-mh-{idx}")}</div>
           <div class="sf-crop-card dp-crop-card sf-sheen-host" id="dp-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-crop-img" src="{crop_src}" alt="StreamLite controles reales" />
-            <div class="sf-focus-ring" id="dp-fr1-{idx}" style="left:1%;top:10%;width:40%;height:84%;border-color:{sec};"></div>
-            <div class="sf-focus-ring" id="dp-fr2-{idx}" style="left:76%;top:22%;width:22%;height:15%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="dp-fr1-{idx}" style="left:1%;top:8%;width:40%;height:80%;border-color:{sec};"></div>
+            <div class="sf-focus-ring" id="dp-fr2-{idx}" style="left:77.5%;top:28.5%;width:21.5%;height:11%;border-color:{accent};"></div>
             <div class="sf-ripple" id="dp-rip1-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-ripple" id="dp-rip1b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"dp-br1-{idx}", sec)}
             <div class="sf-ripple" id="dp-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="dp-rip2b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"dp-br2-{idx}", accent)}
             <div class="sf-sheen" id="dp-msh-{idx}" aria-hidden="true"></div>
             {_svg_cursor(f"dp-cur-{idx}", sec)}
           </div>
           <div class="dp-badge-row" id="dp-br2-{idx}">
-            <div class="dp-badge" data-ui="1">Audio en vivo</div>
-            <div class="dp-badge" data-ui="1">Iniciar Grabación</div>
+            <div class="dp-badge" id="dp-mb1-{idx}" data-ui="1">Audio en vivo</div>
+            <div class="dp-badge" id="dp-mb2-{idx}" data-ui="1">Iniciar Grabación</div>
           </div>
+          <div class="ji-bonus-pill" id="dp-bp-{idx}" data-ui="1">Sin bajar FPS</div>
+          {_spark_burst_html(f"dp-bbr-{idx}", "#22C55E")}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-mh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
-            f"D.squashLand(M, '#dp-mf-{idx}', {f0 + 4}, {{ dropY: 60, enterFrames: 8 }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#dp-mh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
+            f"D.squashLand(M, '#dp-mf-{idx}', {f0 + 3}, {{ dropY: 55, enterFrames: 7 }});",
             _sheen_js(f"#dp-msh-{idx}", f0 + 8, f1),
-            f"D.oversizeArrival(M, '#dp-fr1-{idx}', {c1}, 1.25, {{ frames: 7, hideAt: {c2 - 2} }});",
-            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 800, y: 80 }}, '#dp-fr1-{idx}', {f0 + 10}, 14, {c1}, {{ rippleEl: '#dp-rip1-{idx}', rippleSize: 110, pressTarget: false }});",
-            f"D.oversizeArrival(M, '#dp-fr2-{idx}', {c2}, 1.35, {{ frames: 7 }});",
-            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 240, y: 175 }}, '#dp-fr2-{idx}', {c1 + 8}, 14, {c2}, {{ rippleEl: '#dp-rip2-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
-            f"D.overlapGroup(M, '#dp-br2-{idx} .dp-badge', {f0 + 16}, 5, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+            f"D.oversizeArrival(M, '#dp-fr1-{idx}', {max(f0 + 4, c1 - 5)}, 1.25, {{ frames: 5, hideAt: {c2 - 3} }});",
+            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 800, y: 80 }}, '#dp-fr1-{idx}', {f0 + 8}, {max(10, c1 - f0 - 8)}, {c1}, {{ rippleEl: '#dp-rip1-{idx}', rippleEl2: '#dp-rip1b-{idx}', burstEl: '#dp-br1-{idx}', rippleSize: 185, flashRing: '#dp-fr1-{idx}', flashFill: 'rgba(255,159,28,0.42)', flashGlow: '{sec}', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.30, pressTarget: false }});",
+            f"D.oversizeArrival(M, '#dp-mb1-{idx}', {c1 + 2}, 1.9, {{ frames: 6, fromRotation: -5, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c1 + 1}, 9);",
+            f"D.oversizeArrival(M, '#dp-fr2-{idx}', {c2 - 5}, 1.32, {{ frames: 5 }});",
+            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 240, y: 175 }}, '#dp-fr2-{idx}', {c1 + 8}, {max(10, c2 - c1 - 8)}, {c2}, {{ rippleEl: '#dp-rip2-{idx}', rippleEl2: '#dp-rip2b-{idx}', burstEl: '#dp-br2-{idx}', rippleSize: 185, flashRing: '#dp-fr2-{idx}', flashFill: 'rgba(255,77,46,0.52)', flashGlow: '{accent}', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.36, hideAt: {f1}, pressTarget: false }});",
+            f"D.oversizeArrival(M, '#dp-mb2-{idx}', {c2 + 2}, 1.9, {{ frames: 6, fromRotation: 5, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c2 + 1}, 11);",
+            f"D.oversizeArrival(M, '#dp-bp-{idx}', {bonus_f}, 2.0, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.spawnClickBurst(M, '#dp-bbr-{idx}', {bonus_f + 1}, {int(w * 0.5)}, {int(h * 0.67)});",
+            f"D.pulseBeacon(M, '#dp-bp-{idx}', {bonus_f + 9}, {f1}, 14, 1.08);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("pop", f0 + 3, 0.5)
+        _sfx("click", c1, 2.0)
+        _sfx("ding", c1 + 2, 1.0)
+        _sfx("click", c2, 2.0)
+        _sfx("ding", c2 + 2, 1.0)
+        _sfx("pop", bonus_f, 1.5)
+        _sfx("ding", bonus_f + 2, 1.0)
 
     elif k == "app_live_demo_chips":
-        chips = "".join(f'<div class="dp-badge" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
+        chip_list = beat.badges[:3]
+        chips = "".join(
+            f'<div class="dp-badge" id="dp-lc-{idx}-{ci}" data-ui="1">{_esc(b)}</div>'
+            for ci, b in enumerate(chip_list)
+        )
+        c_times = [
+            f0 + min(22, int(dur_f * 0.22)),
+            f0 + min(48, int(dur_f * 0.48)),
+            f0 + min(74, int(dur_f * 0.72)),
+        ]
         if demo_frames:
             media_inner = "".join(
                 f'<img class="demo-seq-img" id="dp-dm-{idx}-{fi}" src="{src}" style="display:{"block" if fi == 0 else "none"};" alt="" />'
@@ -537,23 +784,34 @@ def _build_beat_html_js(
             media_inner = f'<img class="sf-app-img" src="{shot_rel or ""}" alt="StreamLite demo" />'
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(255,159,28,0.48)")}
           {sparks}
-          <div class="dp-mid-head" id="dp-lh-{idx}">{_esc(beat.headline)}</div>
+          <div class="dp-mid-head" id="dp-lh-{idx}">{_kinetic_words_html(beat.headline, f"dp-lh-{idx}")}</div>
           <div class="dp-app-shell sf-sheen-host" id="dp-la-{idx}" data-ui="captured" style="width:{app_w}px;">
             {media_inner}
             <div class="sf-sheen" id="dp-lsh-{idx}" aria-hidden="true"></div>
           </div>
           <div class="dp-badge-row" id="dp-lc-{idx}">{chips}</div>
+          {_spark_burst_html(f"dp-lbr-{idx}", sec)}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-lh-{idx}', {f0}, 1.5, {{ frames: 8 }});",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#dp-lh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
             f"D.squashLand(M, '#dp-la-{idx}', {f0 + 3}, {{ dropY: -48, enterFrames: 8 }});",
-            f"M.kf('#dp-la-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.06, 'cruise']]);",
+            f"M.kf('#dp-la-{idx}', 'scale', [[{f0 + 12}, 1.0, 'cruise'], [{f1}, 1.06, 'cruise']]);",
             _sheen_js(f"#dp-lsh-{idx}", f0 + 8, f1),
-            f"D.overlapGroup(M, '#dp-lc-{idx} .dp-badge', {f0 + 12}, 4, {{ fromY: 36 }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("slam", f0 + 1, 1.2)
+        _sfx("swipe", f0 + 4, 0.0)
+        for ci in range(len(chip_list)):
+            ct = c_times[ci]
+            js += [
+                f"D.oversizeArrival(M, '#dp-lc-{idx}-{ci}', {ct}, 1.95, {{ frames: 6, fromRotation: {-6 if ci % 2 == 0 else 6}, ease: 'crashIn' }});",
+                f"D.cameraPunch(M, '#scene-{idx}', {ct + 1}, 8);",
+            ]
+            _sfx("pop" if ci < 2 else "ding", ct, 1.2)
+        js.append(f"D.spawnClickBurst(M, '#dp-lbr-{idx}', {c_times[-1] + 1}, {int(w * 0.5)}, {int(h * 0.67)});")
         if demo_frames:
             n_df = len(demo_frames)
             js.append(
@@ -573,23 +831,41 @@ def _build_beat_html_js(
             )
 
     elif k == "gamer_cta":
-        click_f = max(f0 + 14, f1 - 22)
+        click_f = f0 + max(26, int(dur_f * 0.56))
+        pop_f = min(f1 - 10, click_f + 4)
         html_body = f"""
         <div class="sf-stage dp-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(255,77,46,0.58)")}
           {sparks}
-          <div class="dp-cta-q" id="dp-cq-{idx}">{_esc(beat.headline)}</div>
+          <div class="ji-cta-top-tag" id="dp-ctag-{idx}" data-ui="1">GRATIS EN GITHUB</div>
+          <div class="dp-cta-q" id="dp-cq-{idx}">{_kinetic_words_html(beat.headline, f"dp-cq-{idx}")}</div>
           <div class="dp-cta-btn" id="dp-cb-{idx}" data-ui="1">{_esc(beat.badges[0] if beat.badges else plan.github_url)}</div>
           <div class="dp-cta-sub" id="dp-cs-{idx}">{_esc(beat.subtext)}</div>
+          <div class="ji-cta-boom" id="dp-cbm-{idx}" data-ui="1">¡GRATIS Y OPEN SOURCE!</div>
+          <div class="sf-ripple" id="dp-crip-{idx}" style="border-color:{sec};"></div>
+          <div class="sf-ripple" id="dp-crip2-{idx}" style="border-color:#FFFFFF;"></div>
+          {_spark_burst_html(f"dp-cbr-{idx}", sec)}
           {_svg_cursor(f"dp-cc-{idx}", sec)}
         </div>
         """
-        js += [
-            f"D.oversizeArrival(M, '#dp-cq-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
-            f"D.squashLand(M, '#dp-cb-{idx}', {f0 + 6}, {{ dropY: 48, enterFrames: 8 }});",
-            f"D.anticipateLaunch(M, '#dp-cs-{idx}', {f0 + 12}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursorToEl(M, '#dp-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, '#dp-cb-{idx}', {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ hideAt: {f1} }});",
-            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#dp-cq-{idx} .kw', {f0}, 4, {{ fromY: 44, fromScale: 1.45, frames: 7 }});",
+            f"D.oversizeArrival(M, '#dp-ctag-{idx}', {f0 + 4}, 1.75, {{ frames: 6, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#dp-cb-{idx}', {f0 + 10}, {{ dropY: 52, enterFrames: 8 }});",
+            f"D.pulseBeacon(M, '#dp-cb-{idx}', {f0 + 28}, {max(f0 + 30, click_f - 2)}, 14, 1.07);",
+            f"D.anticipateLaunch(M, '#dp-cs-{idx}', {f0 + 16}, 0, 32, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursorToEl(M, '#dp-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, '#dp-cb-{idx}', {max(f0 + 12, click_f - 18)}, 16, {click_f}, {{ rippleEl: '#dp-crip-{idx}', rippleEl2: '#dp-crip2-{idx}', burstEl: '#dp-cbr-{idx}', rippleSize: 210, flashRing: '#dp-cb-{idx}', flashFill: '#22C55E', flashGlow: '#FF9F1C', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.48, hideAt: {f1} }});",
+            f"D.oversizeArrival(M, '#dp-cbm-{idx}', {pop_f}, 1.48, {{ frames: 7, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#dp-cbm-{idx}', {pop_f + 8}, {f1}, 12, 1.08);",
+            f"D.cameraPunch(M, '#scene-{idx}', {click_f + 1}, 12);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.12);",
         ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("tick", f0 + 5, 0.5)
+        _sfx("pop", f0 + 11, 1.0)
+        _sfx("click", click_f, 2.5)
+        _sfx("slam", click_f + 1, 1.5)
+        _sfx("chime", click_f + 3, 1.5)
 
     # ==================================================================
     # FORMAT C: joya_interactiva (ClipCut) — HYPER-KINETIC DOPAMINE v4.3
@@ -989,34 +1265,39 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .pe-pain-title {{ font-size:52px; font-weight:900; line-height:1.05; letter-spacing:-0.03em; }}
     .pe-bar-track {{ width:100%; height:26px; background:#E5E7EB; border-radius:999px; overflow:hidden; border:2.5px solid #111827; }}
     .pe-bar-red {{ width:100%; height:100%; background:#F43F5E; transform-origin:left center; }}
-    .pe-clean-title {{ font-size:66px; font-weight:900; color:#FFFFFF; text-align:center; line-height:1.04; letter-spacing:-0.03em; z-index:5; }}
+    .pe-clean-title {{ font-size:66px; font-weight:900; color:#FFFFFF; text-align:center; line-height:1.04; letter-spacing:-0.03em; z-index:6; text-shadow:0 8px 24px rgba(0,0,0,0.55); }}
+    .pe-safe-badge {{ background:#10B981; color:#06130E; border:4px solid #0B0D12; font-size:36px; font-weight:900; padding:14px 34px; border-radius:999px; box-shadow:0 18px 44px rgba(16,185,129,0.5); z-index:16; }}
+    .pe-dark-stage {{ background:radial-gradient(circle at 50% 24%, rgba(16,185,129,0.24) 0%, #07110E 68%); }}
+    .pe-hero-halo {{ position:absolute; top:11%; left:50%; width:640px; height:240px; margin-left:-320px; border-radius:50%; background:radial-gradient(circle, rgba(16,185,129,0.45) 0%, rgba(163,230,53,0.22) 45%, transparent 72%); filter:blur(18px); pointer-events:none; z-index:2; }}
     .c-emerald {{ color:#10B981; }}
-    .pe-hero-head {{ font-size:94px; font-weight:900; letter-spacing:-0.04em; line-height:0.95; z-index:5; }}
-    .pe-hero-sub {{ font-size:36px; font-weight:700; color:#A7F3D0; z-index:5; }}
-    .pe-mid-head {{ font-size:62px; font-weight:900; letter-spacing:-0.03em; text-align:center; line-height:1.04; color:#FFFFFF; z-index:5; }}
+    .pe-hero-head {{ font-size:98px; font-weight:900; letter-spacing:-0.04em; line-height:0.95; z-index:6; text-shadow:0 0 42px rgba(16,185,129,0.5); }}
+    .pe-hero-sub {{ font-size:36px; font-weight:800; color:#A7F3D0; z-index:6; text-align:center; }}
+    .pe-mid-head {{ font-size:62px; font-weight:900; letter-spacing:-0.03em; text-align:center; line-height:1.04; color:#FFFFFF; z-index:6; }}
     .pe-ink-dark {{ color:#111827; }}
-    .pe-flash-word {{ font-size:108px; font-weight:900; letter-spacing:-0.045em; color:#111827; line-height:0.92; text-align:center; z-index:5; }}
-    .pe-flash-sub {{ font-size:38px; font-weight:800; color:#10B981; text-align:center; z-index:5; }}
-    .pe-app-shell {{ border-radius:24px; border:3.5px solid #10B981; padding:10px; background:#0F1412; box-shadow:0 28px 64px rgba(16,185,129,0.22); z-index:5; }}
+    .pe-flash-word {{ font-size:102px; font-weight:900; letter-spacing:-0.045em; color:#111827; line-height:0.94; text-align:center; z-index:6; }}
+    .pe-flash-sub {{ font-size:38px; font-weight:800; color:#059669; text-align:center; z-index:6; }}
+    .pe-app-shell {{ border-radius:24px; border:4px solid #10B981; padding:10px; background:#0F1412; box-shadow:0 28px 64px rgba(16,185,129,0.34); z-index:6; }}
     .pe-crop-card {{ border-color:#111827; }}
-    .pe-crop-dark {{ border-color:#10B981; }}
-    .pe-chip-row, .pe-tag-row, .pe-proof-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:5; }}
-    .pe-chip {{ background:#111E19; border:2.5px solid #10B981; color:#ECFDF5; font-size:30px; font-weight:800; padding:12px 26px; border-radius:999px; }}
-    .pe-tag-pill {{ background:#10B981; color:#06130E; font-size:30px; font-weight:900; padding:12px 28px; border-radius:16px; }}
-    .pe-shield-box {{ background:#FFFFFF; color:#111827; border:4.5px solid #111827; border-radius:36px; padding:54px 74px; display:flex; flex-direction:column; align-items:center; gap:28px; box-shadow:0 24px 52px rgba(17,24,39,0.18); z-index:5; }}
+    .pe-crop-dark {{ border-color:#10B981; box-shadow:0 28px 66px rgba(16,185,129,0.3); }}
+    .pe-chip-row, .pe-tag-row, .pe-proof-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:12; }}
+    .pe-chip {{ background:#111E19; border:3px solid #10B981; color:#ECFDF5; font-size:32px; font-weight:900; padding:14px 28px; border-radius:999px; box-shadow:0 12px 26px rgba(16,185,129,0.35); }}
+    .pe-tag-pill {{ background:#10B981; color:#06130E; border:3.5px solid #0B0D12; font-size:32px; font-weight:900; padding:14px 30px; border-radius:16px; box-shadow:0 14px 30px rgba(16,185,129,0.35); }}
+    .pe-shield-box {{ background:#FFFFFF; color:#111827; border:5px solid #111827; border-radius:36px; padding:54px 74px; display:flex; flex-direction:column; align-items:center; gap:28px; box-shadow:0 26px 56px rgba(17,24,39,0.22); z-index:6; }}
     .pe-undo-row {{ display:flex; align-items:center; gap:18px; font-size:44px; font-weight:900; color:#111827; }}
-    .pe-proof-chip {{ background:#111827; color:#FFFFFF; font-size:32px; font-weight:800; padding:16px 32px; border-radius:999px; }}
-    .pe-cta-q {{ font-size:68px; font-weight:900; text-align:center; line-height:1.05; letter-spacing:-0.03em; max-width:92%; z-index:5; }}
-    .pe-cta-pill {{ display:flex; align-items:center; gap:18px; background:#10B981; color:#06130E; font-size:34px; font-weight:900; padding:24px 44px; border-radius:999px; box-shadow:0 18px 40px rgba(16,185,129,0.34); z-index:5; }}
+    .pe-proof-chip {{ background:#111827; color:#FFFFFF; border:3.5px solid #10B981; font-size:34px; font-weight:900; padding:16px 34px; border-radius:999px; box-shadow:0 14px 30px rgba(17,24,39,0.25); }}
+    .pe-cta-q {{ font-size:70px; font-weight:900; text-align:center; line-height:1.05; letter-spacing:-0.03em; max-width:94%; z-index:6; text-shadow:0 8px 26px rgba(0,0,0,0.55); }}
+    .pe-cta-pill {{ display:flex; align-items:center; gap:18px; background:#10B981; color:#06130E; border:4px solid #0B0D12; font-size:36px; font-weight:900; padding:26px 46px; border-radius:999px; box-shadow:0 20px 50px rgba(16,185,129,0.45); z-index:12; }}
     .pe-dot-live {{ width:16px; height:16px; border-radius:50%; background:#06130E; }}
-    .pe-cta-note {{ font-size:36px; font-weight:700; color:#A7F3D0; z-index:5; }}
+    .pe-cta-note {{ font-size:36px; font-weight:800; color:#A7F3D0; z-index:6; }}
 
-    /* ---- Formato B: dolor_a_prueba ---- */
-    .dp-stage {{ background:radial-gradient(circle at 50% 25%, rgba(255,77,46,0.20) 0%, #08090E 65%); }}
-    .dp-hook-head {{ font-size:74px; font-weight:900; text-align:center; line-height:1.0; letter-spacing:-0.03em; color:#FFFFFF; z-index:5; }}
-    .dp-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; z-index:5; }}
-    .dp-brand-head {{ font-size:96px; font-weight:900; letter-spacing:-0.04em; color:#FF9F1C; line-height:0.95; z-index:5; }}
-    .dp-hero-sub {{ font-size:38px; font-weight:800; color:#FDE68A; z-index:5; }}
+    /* ---- Formato B: dolor_a_prueba (Hyper-Kinetic v4.3) ---- */
+    .dp-stage {{ background:radial-gradient(circle at 50% 25%, rgba(255,77,46,0.26) 0%, #08090E 66%); }}
+    .dp-hero-halo {{ position:absolute; top:11%; left:50%; width:640px; height:240px; margin-left:-320px; border-radius:50%; background:radial-gradient(circle, rgba(255,77,46,0.48) 0%, rgba(255,159,28,0.25) 45%, transparent 72%); filter:blur(18px); pointer-events:none; z-index:2; }}
+    .dp-lag-stamp {{ background:#FF4D2E; color:#FFFFFF; border:4.5px solid #0B0D12; font-size:44px; font-weight:900; padding:16px 38px; border-radius:20px; box-shadow:0 20px 50px rgba(255,77,46,0.55); z-index:18; }}
+    .dp-hook-head {{ font-size:74px; font-weight:900; text-align:center; line-height:1.0; letter-spacing:-0.03em; color:#FFFFFF; z-index:6; text-shadow:0 8px 26px rgba(0,0,0,0.55); }}
+    .dp-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.02; color:#FFFFFF; z-index:6; text-shadow:0 8px 24px rgba(0,0,0,0.55); }}
+    .dp-brand-head {{ font-size:100px; font-weight:900; letter-spacing:-0.04em; color:#FF9F1C; line-height:0.95; z-index:6; text-shadow:0 0 42px rgba(255,159,28,0.5); }}
+    .dp-hero-sub {{ font-size:38px; font-weight:800; color:#FDE68A; z-index:6; text-align:center; }}
     .dp-lag-win {{ background:#11131B; border:3.5px solid #FF4D2E; border-radius:26px; overflow:hidden; box-shadow:0 28px 70px rgba(255,77,46,0.30); z-index:5; }}
     .dp-win-bar {{ display:flex; align-items:center; gap:18px; padding:18px 26px; background:#1A1D29; border-bottom:2px solid #2A2F42; }}
     .dp-dots {{ display:flex; gap:10px; }}
@@ -1053,9 +1334,9 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .dp-gate {{ margin-left:auto; width:64px; height:64px; border-radius:14px; background:#7F1D1D; border:3px solid #FF4D2E; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:30px; }}
     .dp-runner {{ width:126px; height:48px; border-radius:999px; background:#22C55E; box-shadow:0 0 28px rgba(34,197,94,0.85); z-index:2; }}
     .dp-stream-line {{ position:absolute; left:0; right:0; top:50%; height:4px; background:rgba(34,197,94,0.28); }}
-    .dp-cta-q {{ font-size:74px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.02; z-index:5; }}
-    .dp-cta-btn {{ background:#FF4D2E; color:#FFFFFF; font-size:34px; font-weight:900; padding:26px 46px; border-radius:18px; box-shadow:0 20px 44px rgba(255,77,46,0.38); z-index:5; }}
-    .dp-cta-sub {{ font-size:34px; font-weight:700; color:#FDE68A; z-index:5; }}
+    .dp-cta-q {{ font-size:74px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.02; z-index:6; text-shadow:0 8px 26px rgba(0,0,0,0.55); }}
+    .dp-cta-btn {{ background:#FF4D2E; color:#FFFFFF; border:4px solid #0B0D12; font-size:36px; font-weight:900; padding:26px 46px; border-radius:20px; box-shadow:0 20px 50px rgba(255,77,46,0.48); z-index:12; }}
+    .dp-cta-sub {{ font-size:36px; font-weight:800; color:#FDE68A; z-index:6; }}
 
     /* ---- Formato C: joya_interactiva (Hyper-Kinetic v4.3) ---- */
     .ji-stage {{ background:radial-gradient(circle at 50% 24%, rgba(56,189,248,0.28) 0%, #090D18 68%); }}
