@@ -1,0 +1,65 @@
+{
+  "engine_name": "NTM Autonomous Video Engine",
+  "version": "1.0.0",
+  "default_format": "vertical",
+  "fps": 30,
+  "transition_duration_s": 0.35,
+  "max_qc_retries": 2,
+  "repos_root": "C:\\Users\\User\\.gemini\\antigravity\\scratch",
+  "apps": {
+    "safetune": {
+      "name": "SafeTune",
+      "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\safetune",
+      "github_url": "https://github.com/NTMatias/safetune",
+      "accent_hex": "#10B981",
+      "secondary_hex": "#22C55E"
+    },
+    "streamlite": {
+      "name": "StreamLite",
+      "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\streamlite",
+      "github_url": "https://github.com/NTMatias/streamlite",
+      "accent_hex": "#FAFAFA",
+      "secondary_hex": "#EF4444"
+    },
+    "clipcut": {
+      "name": "ClipCut",
+      "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\clipcut",
+      "github_url": "https://github.com/NTMatias/clipcut",
+      "accent_hex": "#E4E4E7",
+      "secondary_hex": "#22C55E"
+    }
+  },
+  "providers": {
+    "order": ["gemini", "ollama", "local"],
+    "gemini_model": "gemini-2.5-flash",
+    "gemini_rpm_limit": 8,
+    "gemini_rpd_limit": 80,
+    "ollama_url": "http://127.0.0.1:11434",
+    "ollama_model": "qwen2.5:7b"
+  },
+  "trends": {
+    "enabled": true,
+    "cache_ttl_hours": 12,
+    "timeout_s": 6
+  },
+  "voice": {
+    "preferred_engine": "piper",
+    "piper_model": "assets/voices/es_MX-ald-medium.onnx",
+    "length_scale": 0.94,
+    "sample_rate": 48000,
+    "inter_scene_pause_s": 0.16
+  },
+  "audio": {
+    "music_volume_db": -16.0,
+    "sfx_volume_db": -10.0,
+    "loudnorm_i": -14.0,
+    "loudnorm_tp": -1.5,
+    "loudnorm_lra": 11.0
+  },
+  "render": {
+    "prefer_hardware_encoder": true,
+    "x264_preset": "fast",
+    "x264_crf": 20,
+    "audio_bitrate": "192k"
+  }
+}

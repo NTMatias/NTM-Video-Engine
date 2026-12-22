@@ -1,0 +1,12 @@
+# NTM Autonomous Video Engine
+pydantic>=2.7
+requests>=2.31
+Pillow>=10.0
+numpy>=1.26
+scipy>=1.11
+piper-tts>=1.2
+pytest>=8.0
+# Optional AI provider (only used when GEMINI_API_KEY is configured)
+google-genai>=1.0
+# Optional alternative TTS (Apache 2.0, install manually if desired)
+# kokoro-onnx>=0.4

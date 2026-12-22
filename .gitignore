@@ -1,0 +1,26 @@
+# Runtime & generated artifacts
+cache/
+logs/
+projects/
+output/*.mp4
+output/*.metadata.json
+output/*.srt
+output/*.ass
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+config/secrets.env
+*.env
+
+# Downloaded voice / ML weights
+assets/voices/*.onnx
+assets/voices/*.onnx.json
+assets/voices/*.bin
+assets/audio/*.wav
+assets/audio/sfx/*.wav
+
+# OS
+Thumbs.db
+.DS_Store
