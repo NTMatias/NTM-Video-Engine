@@ -1,0 +1,350 @@
+[
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#scene-0"
+ },
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#dp-hh-0"
+ },
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 0.1333,
+  "frame": 4,
+  "type": "show",
+  "label": "#dp-win-0"
+ },
+ {
+  "t": 0.2667,
+  "frame": 8,
+  "type": "count",
+  "label": "start 22"
+ },
+ {
+  "t": 0.2667,
+  "frame": 8,
+  "type": "count",
+  "label": "start 60"
+ },
+ {
+  "t": 0.4,
+  "frame": 12,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 1.7333,
+  "frame": 52,
+  "type": "count",
+  "label": "land 88"
+ },
+ {
+  "t": 1.7333,
+  "frame": 52,
+  "type": "count",
+  "label": "land 19"
+ },
+ {
+  "t": 6.3333,
+  "frame": 190,
+  "type": "show",
+  "label": "#scene-1"
+ },
+ {
+  "t": 6.3333,
+  "frame": 190,
+  "type": "cut",
+  "label": "beat_1_app_full_hero_badge"
+ },
+ {
+  "t": 6.3333,
+  "frame": 190,
+  "type": "show",
+  "label": "#dp-bh-1"
+ },
+ {
+  "t": 6.3333,
+  "frame": 190,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 6.4667,
+  "frame": 194,
+  "type": "show",
+  "label": "#dp-app-1"
+ },
+ {
+  "t": 6.7333,
+  "frame": 202,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "show",
+  "label": "#dp-rp-1"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 6.9333,
+  "frame": 208,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 7.1,
+  "frame": 213,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 7.2667,
+  "frame": 218,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 13.3333,
+  "frame": 400,
+  "type": "show",
+  "label": "#scene-2"
+ },
+ {
+  "t": 13.3333,
+  "frame": 400,
+  "type": "cut",
+  "label": "beat_2_highway_analogy_vs"
+ },
+ {
+  "t": 13.3333,
+  "frame": 400,
+  "type": "show",
+  "label": "#dp-ah-2"
+ },
+ {
+  "t": 13.3333,
+  "frame": 400,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 13.4667,
+  "frame": 404,
+  "type": "show",
+  "label": "#dp-lb-2"
+ },
+ {
+  "t": 13.6667,
+  "frame": 410,
+  "type": "show",
+  "label": "#dp-lg-2"
+ },
+ {
+  "t": 13.7333,
+  "frame": 412,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 13.9333,
+  "frame": 418,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 20.7333,
+  "frame": 622,
+  "type": "show",
+  "label": "#scene-3"
+ },
+ {
+  "t": 20.7333,
+  "frame": 622,
+  "type": "cut",
+  "label": "beat_3_app_macro_zoom_click"
+ },
+ {
+  "t": 20.7333,
+  "frame": 622,
+  "type": "show",
+  "label": "#dp-mh-3"
+ },
+ {
+  "t": 20.7333,
+  "frame": 622,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 20.8667,
+  "frame": 626,
+  "type": "show",
+  "label": "#dp-mf-3"
+ },
+ {
+  "t": 21.1333,
+  "frame": 634,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 21.5333,
+  "frame": 646,
+  "type": "show",
+  "label": "#dp-cp-3"
+ },
+ {
+  "t": 21.6,
+  "frame": 648,
+  "type": "show",
+  "label": "#dp-cur-3"
+ },
+ {
+  "t": 24.5667,
+  "frame": 737,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 24.6,
+  "frame": 738,
+  "type": "press",
+  "label": "target_press"
+ },
+ {
+  "t": 24.6,
+  "frame": 738,
+  "type": "show",
+  "label": "#dp-rip-3"
+ },
+ {
+  "t": 27.6333,
+  "frame": 829,
+  "type": "show",
+  "label": "#scene-4"
+ },
+ {
+  "t": 27.6333,
+  "frame": 829,
+  "type": "cut",
+  "label": "beat_4_app_live_demo_chips"
+ },
+ {
+  "t": 27.6333,
+  "frame": 829,
+  "type": "show",
+  "label": "#dp-lh-4"
+ },
+ {
+  "t": 27.6333,
+  "frame": 829,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 27.7667,
+  "frame": 833,
+  "type": "show",
+  "label": "#dp-la-4"
+ },
+ {
+  "t": 28.0333,
+  "frame": 841,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 28.1,
+  "frame": 843,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 28.2667,
+  "frame": 848,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 28.4333,
+  "frame": 853,
+  "type": "show",
+  "label": ".dp-badge"
+ },
+ {
+  "t": 34.2667,
+  "frame": 1028,
+  "type": "show",
+  "label": "#scene-5"
+ },
+ {
+  "t": 34.2667,
+  "frame": 1028,
+  "type": "cut",
+  "label": "beat_5_gamer_cta"
+ },
+ {
+  "t": 34.2667,
+  "frame": 1028,
+  "type": "show",
+  "label": "#dp-cq-5"
+ },
+ {
+  "t": 34.2667,
+  "frame": 1028,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 34.5333,
+  "frame": 1036,
+  "type": "show",
+  "label": "#dp-cb-5"
+ },
+ {
+  "t": 34.7333,
+  "frame": 1042,
+  "type": "show",
+  "label": "#dp-cs-5"
+ },
+ {
+  "t": 34.8,
+  "frame": 1044,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 38.4,
+  "frame": 1152,
+  "type": "show",
+  "label": "#dp-cc-5"
+ },
+ {
+  "t": 39,
+  "frame": 1170,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 39.0333,
+  "frame": 1171,
+  "type": "press",
+  "label": "target_press"
+ }
+]

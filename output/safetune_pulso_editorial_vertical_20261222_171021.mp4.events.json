@@ -1,0 +1,332 @@
+[
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#scene-0"
+ },
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#pe-pain-0"
+ },
+ {
+  "t": 0.2667,
+  "frame": 8,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 0.5333,
+  "frame": 16,
+  "type": "show",
+  "label": "#pe-clean-0"
+ },
+ {
+  "t": 0.5333,
+  "frame": 16,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "show",
+  "label": "#scene-1"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "cut",
+  "label": "beat_1_app_full_hero"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "show",
+  "label": "#pe-hh-1"
+ },
+ {
+  "t": 6.8,
+  "frame": 204,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 6.9333,
+  "frame": 208,
+  "type": "show",
+  "label": "#pe-app-1"
+ },
+ {
+  "t": 7.2333,
+  "frame": 217,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 7.4,
+  "frame": 222,
+  "type": "show",
+  "label": ".pe-chip"
+ },
+ {
+  "t": 7.5667,
+  "frame": 227,
+  "type": "show",
+  "label": ".pe-chip"
+ },
+ {
+  "t": 7.7333,
+  "frame": 232,
+  "type": "show",
+  "label": ".pe-chip"
+ },
+ {
+  "t": 14.2333,
+  "frame": 427,
+  "type": "show",
+  "label": "#scene-2"
+ },
+ {
+  "t": 14.2333,
+  "frame": 427,
+  "type": "cut",
+  "label": "beat_2_light_flash_macro_zoom"
+ },
+ {
+  "t": 14.2333,
+  "frame": 427,
+  "type": "show",
+  "label": "#pe-fw-2"
+ },
+ {
+  "t": 14.2333,
+  "frame": 427,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 14.4,
+  "frame": 432,
+  "type": "show",
+  "label": "#pe-fs-2"
+ },
+ {
+  "t": 14.5667,
+  "frame": 437,
+  "type": "show",
+  "label": "#pe-mf-2"
+ },
+ {
+  "t": 14.6,
+  "frame": 438,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 14.8333,
+  "frame": 445,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 15.1667,
+  "frame": 455,
+  "type": "show",
+  "label": "#pe-cp-2"
+ },
+ {
+  "t": 15.2333,
+  "frame": 457,
+  "type": "show",
+  "label": "#pe-cur-2"
+ },
+ {
+  "t": 18.6667,
+  "frame": 560,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 18.7,
+  "frame": 561,
+  "type": "press",
+  "label": "target_press"
+ },
+ {
+  "t": 18.7,
+  "frame": 561,
+  "type": "show",
+  "label": "#pe-rip-2"
+ },
+ {
+  "t": 21.9333,
+  "frame": 658,
+  "type": "show",
+  "label": "#scene-3"
+ },
+ {
+  "t": 21.9333,
+  "frame": 658,
+  "type": "cut",
+  "label": "beat_3_app_pan_showcase"
+ },
+ {
+  "t": 21.9333,
+  "frame": 658,
+  "type": "show",
+  "label": "#pe-mh-3"
+ },
+ {
+  "t": 21.9333,
+  "frame": 658,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 22.0667,
+  "frame": 662,
+  "type": "show",
+  "label": "#pe-pf-3"
+ },
+ {
+  "t": 22.3333,
+  "frame": 670,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 22.4,
+  "frame": 672,
+  "type": "show",
+  "label": ".pe-tag-pill"
+ },
+ {
+  "t": 22.6,
+  "frame": 678,
+  "type": "show",
+  "label": ".pe-tag-pill"
+ },
+ {
+  "t": 22.8,
+  "frame": 684,
+  "type": "show",
+  "label": ".pe-tag-pill"
+ },
+ {
+  "t": 29.8667,
+  "frame": 896,
+  "type": "show",
+  "label": "#scene-4"
+ },
+ {
+  "t": 29.8667,
+  "frame": 896,
+  "type": "cut",
+  "label": "beat_4_rollback_shield_payoff"
+ },
+ {
+  "t": 29.8667,
+  "frame": 896,
+  "type": "show",
+  "label": "#pe-rh-4"
+ },
+ {
+  "t": 29.8667,
+  "frame": 896,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 30.0333,
+  "frame": 901,
+  "type": "show",
+  "label": "#pe-sh-4"
+ },
+ {
+  "t": 30.3333,
+  "frame": 910,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 30.4667,
+  "frame": 914,
+  "type": "show",
+  "label": ".pe-proof-chip"
+ },
+ {
+  "t": 30.6667,
+  "frame": 920,
+  "type": "show",
+  "label": ".pe-proof-chip"
+ },
+ {
+  "t": 30.8667,
+  "frame": 926,
+  "type": "press",
+  "label": "squash_press"
+ },
+ {
+  "t": 37.1333,
+  "frame": 1114,
+  "type": "show",
+  "label": "#scene-5"
+ },
+ {
+  "t": 37.1333,
+  "frame": 1114,
+  "type": "cut",
+  "label": "beat_5_editorial_cta"
+ },
+ {
+  "t": 37.1333,
+  "frame": 1114,
+  "type": "show",
+  "label": "#pe-cq-5"
+ },
+ {
+  "t": 37.1333,
+  "frame": 1114,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 37.4,
+  "frame": 1122,
+  "type": "show",
+  "label": "#pe-cpill-5"
+ },
+ {
+  "t": 37.6667,
+  "frame": 1130,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 37.6667,
+  "frame": 1130,
+  "type": "show",
+  "label": "#pe-cn-5"
+ },
+ {
+  "t": 43.5667,
+  "frame": 1307,
+  "type": "show",
+  "label": "#pe-ctacur-5"
+ },
+ {
+  "t": 44.1667,
+  "frame": 1325,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 44.2,
+  "frame": 1326,
+  "type": "press",
+  "label": "target_press"
+ }
+]

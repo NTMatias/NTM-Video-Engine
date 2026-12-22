@@ -32,11 +32,19 @@ from engines.rendering.renderer import probe_best_h264_encoder, render_final_vid
 from engines.research.trends import fetch_trends
 from engines.research.verifier import build_research_brief
 from engines.scripts.generator import generate_storyboard
+from engines.scripts.showcase_scripts import (
+    STUDIO_FORMAT_STYLES,
+    ShowcasePlan,
+    build_showcase_plan,
+    resolve_studio_style,
+    showcase_plan_to_storyboard,
+)
 from engines.subtitles.generator import generate_subtitles
 from engines.visuals.app_capture import ensure_app_media
 from engines.visuals.html_renderer import find_windows_chrome, is_hyperframes_available, render_hyperframes_video
 from engines.visuals.hyperframes_composer import build_hyperframes_project
 from engines.visuals.motion import render_storyboard_visuals
+from engines.visuals.studio_formats import build_studio_format_project
 from engines.voice.tts import VoiceEngine
 from providers.manager import ProviderManager
 
@@ -162,6 +170,7 @@ class AutonomousPipeline:
         theme_override: str | None = None,
         voice_override: str | None = None,
         renderer_override: str | None = None,
+        format_style: str = "auto",
     ) -> ProjectManifest:
         if resume_project_id:
             project_dir = self.cfg.projects_dir / resume_project_id
@@ -248,19 +257,38 @@ class AutonomousPipeline:
 
             brief: ResearchBrief = manifest.research_brief
 
-            # 4. Script & Storyboard
+            # 4. Script & Storyboard (v4 Studio Showcase Formats or classic generator)
+            req_style = (format_style or "auto").strip().lower()
+            requested_backend = (renderer_override or self.cfg.raw.get("visuals", {}).get("backend", "hyperframes")).strip().lower()
+            hf_ok, hf_reason = is_hyperframes_available(self.cfg)
+            use_studio_v4 = (
+                requested_backend in {"auto", "hyperframes"}
+                and hf_ok
+                and req_style != "classic"
+                and (req_style in STUDIO_FORMAT_STYLES or (req_style == "auto" and theme_override is None))
+            )
+            studio_plan: ShowcasePlan | None = None
+
             if "storyboard" not in manifest.completed_stages or manifest.storyboard is None:
                 t0 = time.perf_counter()
-                sb = generate_storyboard(
-                    self.cfg,
-                    idea,
-                    brief,
-                    self.truth_base,
-                    video_format=video_format,
-                    provider_manager=self.provider_manager,
-                    theme_override=theme_override,
-                    voice_override=voice_override,
-                )
+                if use_studio_v4 and idea.app_key in ("safetune", "streamlite", "clipcut"):
+                    resolved_style = resolve_studio_style(idea.app_key, req_style)
+                    studio_plan = build_showcase_plan(idea.app_key, resolved_style, self.cfg, self.truth_base)
+                    sb = showcase_plan_to_storyboard(studio_plan, video_format)
+                    manifest.selected_idea.title = sb.title
+                    manifest.selected_idea.slug = f"{idea.app_key}_{resolved_style}"
+                else:
+                    use_studio_v4 = False
+                    sb = generate_storyboard(
+                        self.cfg,
+                        idea,
+                        brief,
+                        self.truth_base,
+                        video_format=video_format,
+                        provider_manager=self.provider_manager,
+                        theme_override=theme_override,
+                        voice_override=voice_override,
+                    )
                 manifest.storyboard = sb
                 (pdir / "storyboard.json").write_text(sb.model_dump_json(indent=2), encoding="utf-8")
                 if record_history:
@@ -281,6 +309,13 @@ class AutonomousPipeline:
                     sb.music_mood,
                     sb.narrative_archetype,
                 )
+            elif manifest.storyboard.provider_used.startswith("showcase:"):
+                saved_style = manifest.storyboard.provider_used.split(":", 1)[1]
+                if saved_style in STUDIO_FORMAT_STYLES:
+                    studio_plan = build_showcase_plan(
+                        manifest.storyboard.app_key, saved_style, self.cfg, self.truth_base  # type: ignore[arg-type]
+                    )
+                    use_studio_v4 = True
 
             storyboard: Storyboard = manifest.storyboard
 
@@ -372,15 +407,27 @@ class AutonomousPipeline:
 
             if use_hyperframes:
                 t0 = time.perf_counter()
-                hf_proj = build_hyperframes_project(
-                    storyboard=storyboard,
-                    voice_clips=voice_clips,
-                    cfg=self.cfg,
-                    truth_base=self.truth_base,
-                    project_dir=pdir,
-                    total_duration_s=mix_plan.total_duration_s,
-                    narration_wav=narration_wav,
-                )
+                if studio_plan is not None:
+                    hf_proj = build_studio_format_project(
+                        plan=studio_plan,
+                        storyboard=storyboard,
+                        voice_clips=voice_clips,
+                        cfg=self.cfg,
+                        truth_base=self.truth_base,
+                        project_dir=pdir,
+                        total_duration_s=mix_plan.total_duration_s,
+                        narration_wav=narration_wav,
+                    )
+                else:
+                    hf_proj = build_hyperframes_project(
+                        storyboard=storyboard,
+                        voice_clips=voice_clips,
+                        cfg=self.cfg,
+                        truth_base=self.truth_base,
+                        project_dir=pdir,
+                        total_duration_s=mix_plan.total_duration_s,
+                        narration_wav=narration_wav,
+                    )
                 manifest.visual_assets = [
                     VisualAsset(
                         scene_index=sc.index,

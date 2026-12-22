@@ -76,6 +76,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Motor visual ('auto'/'hyperframes' usa HTML/GSAP/Disney+Chrome CDP; 'pillow' usa fallback clásico).",
     )
     parser.add_argument(
+        "--format-style",
+        dest="format_style",
+        choices=["auto", "pulso_editorial", "dolor_a_prueba", "joya_interactiva", "classic"],
+        default="auto",
+        help="Estilo de formato v4 ('pulso_editorial', 'dolor_a_prueba', 'joya_interactiva', 'classic' o 'auto').",
+    )
+    parser.add_argument(
         "--voice",
         choices=["auto", "andrew", "brian", "ava", "emma", "jorge", "gonzalo", "dalia", "tomas"],
         default="auto",
@@ -160,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         theme_override=theme_override,
         voice_override=voice_override,
         renderer_override=renderer_override,
+        format_style=args.format_style,
     )
 
     summary = {
