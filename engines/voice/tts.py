@@ -462,9 +462,9 @@ class VoiceEngine:
             "text": text,
             "model_id": model_id,
             "voice_settings": {
-                "stability": 0.42,
+                "stability": 0.40,
                 "similarity_boost": 0.78,
-                "style": 0.35,
+                "style": 0.38,
                 "use_speaker_boost": True,
             },
         }
@@ -479,14 +479,14 @@ class VoiceEngine:
         )
         self.quota.record("elevenlabs")
         if resp.status_code != 200:
-            raise RuntimeError(f"ElevenLabs API HTTP {resp.status_code}")
+            raise RuntimeError(f"ElevenLabs API HTTP {resp.status_code}: {resp.text[:220]}")
 
         body = resp.json()
         audio_b64 = body.get("audio_base64")
         if not audio_b64:
             raise RuntimeError("ElevenLabs response missing audio_base64.")
         mp3_bytes = base64.b64decode(audio_b64)
-        raw_words = _parse_elevenlabs_alignment(body.get("alignment"))
+        raw_words = _parse_elevenlabs_alignment(body.get("normalized_alignment") or body.get("alignment"))
 
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as mp3_tmp:
             mp3_tmp.write(mp3_bytes)
@@ -715,7 +715,27 @@ class VoiceEngine:
                     )
                     time.sleep(wait_s)
         else:
-            raise RuntimeError(f"edge-tts failed after {EDGE_TTS_MAX_ATTEMPTS} attempts: {last_exc}")
+            # Try one alternate Microsoft Multilingual V2 voice before falling back to Piper offline
+            alt_voice = (
+                "en-US-BrianMultilingualNeural"
+                if voice != "en-US-BrianMultilingualNeural"
+                else "en-US-AndrewMultilingualNeural"
+            )
+            self.logger.warning(
+                "edge-tts '%s' failed after %d attempts (%s); trying alternate voice '%s'...",
+                voice,
+                EDGE_TTS_MAX_ATTEMPTS,
+                last_exc,
+                alt_voice,
+            )
+            try:
+                mp3_bytes, raw_words = _run_async(self._edge_tts_stream(text, alt_voice, safe_pitch, rate))
+                if not mp3_bytes:
+                    raise RuntimeError("alternate edge-tts returned empty audio stream.")
+            except Exception as alt_exc:
+                raise RuntimeError(
+                    f"edge-tts failed after {EDGE_TTS_MAX_ATTEMPTS} attempts + alt '{alt_voice}': {last_exc} | {alt_exc}"
+                ) from alt_exc
 
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as mp3_tmp:
             mp3_tmp.write(mp3_bytes)

@@ -34,6 +34,8 @@ from engines.research.verifier import build_research_brief
 from engines.scripts.generator import generate_storyboard
 from engines.subtitles.generator import generate_subtitles
 from engines.visuals.app_capture import ensure_app_media
+from engines.visuals.html_renderer import find_windows_chrome, is_hyperframes_available, render_hyperframes_video
+from engines.visuals.hyperframes_composer import build_hyperframes_project
 from engines.visuals.motion import render_storyboard_visuals
 from engines.voice.tts import VoiceEngine
 from providers.manager import ProviderManager
@@ -82,10 +84,22 @@ def check_environment(cfg: EngineConfig) -> dict[str, Any]:
     pm = ProviderManager(cfg)
     hw_enc = probe_best_h264_encoder(prefer_hardware=True)
     ve = VoiceEngine(cfg)
+    hf_ok, hf_reason = is_hyperframes_available(cfg)
+    skills_dir = cfg.root / "skills"
     return {
         "python_ok": True,
         "ffmpeg": shutil.which("ffmpeg"),
         "ffprobe": shutil.which("ffprobe"),
+        "node": shutil.which("node"),
+        "chrome_path": find_windows_chrome(),
+        "hyperframes_ready": hf_ok,
+        "hyperframes_detail": hf_reason,
+        "skills_installed": {
+            "hyperframes": (skills_dir / "hyperframes" / "SKILL.md").is_file(),
+            "motionmaxxing": (skills_dir / "motionmaxxing" / "SKILL.md").is_file(),
+            "animation_principles": (skills_dir / "animation-principles" / "skills" / "09-by-tool-framework" / "gsap-greensock" / "SKILL.md").is_file(),
+        },
+        "elevenlabs_configured": bool(cfg.elevenlabs_api_key),
         "piper_model_exists": cfg.piper_model_path.is_file(),
         "piper_model_path": str(cfg.piper_model_path),
         "best_h264_encoder": hw_enc,
@@ -147,6 +161,7 @@ class AutonomousPipeline:
         record_history: bool = True,
         theme_override: str | None = None,
         voice_override: str | None = None,
+        renderer_override: str | None = None,
     ) -> ProjectManifest:
         if resume_project_id:
             project_dir = self.cfg.projects_dir / resume_project_id
@@ -292,13 +307,17 @@ class AutonomousPipeline:
                 t0 = time.perf_counter()
                 clips, narration_wav, total_dur = self.voice_engine.synthesize_storyboard(storyboard, pdir)
                 manifest.voice_clips = clips
+                if clips and all(c.engine_used == "elevenlabs" for c in clips):
+                    storyboard.voice_persona = f"elevenlabs:{self.cfg.elevenlabs_voice_id}"
+                    (pdir / "storyboard.json").write_text(storyboard.model_dump_json(indent=2), encoding="utf-8")
                 manifest.timings_s["total_audio_duration_s"] = round(total_dur, 3)
                 _mark_done(manifest, "voice", time.perf_counter() - t0)
                 self.logger.info(
-                    "Voz generada: %d clips | dur=%.2fs | cached=%d",
+                    "Voz generada: %d clips | dur=%.2fs | cached=%d | engine=%s",
                     len(clips),
                     total_dur,
                     sum(1 for c in clips if c.cached),
+                    clips[0].engine_used if clips else "none",
                 )
 
             voice_clips: list[VoiceClip] = manifest.voice_clips
@@ -337,73 +356,101 @@ class AutonomousPipeline:
 
             subs = manifest.subtitles
 
-            # 8. Visual Assets (30 FPS animated motion clips)
-            if "visuals" not in manifest.completed_stages or not manifest.visual_assets:
-                t0 = time.perf_counter()
-                assets: list[VisualAsset] = render_storyboard_visuals(
-                    storyboard,
-                    voice_clips,
-                    self.cfg,
-                    truth_base=self.truth_base,
-                    transition_duration_s=self.cfg.transition_duration_s,
-                    total_audio_duration_s=mix_plan.total_duration_s,
-                )
-                manifest.visual_assets = assets
-                _mark_done(manifest, "visuals", time.perf_counter() - t0)
-                self.logger.info(
-                    "Visuales generados: %d escenas | cached=%d | capturas_reales=%d",
-                    len(assets),
-                    sum(1 for a in assets if a.cached),
-                    sum(1 for a in assets if a.used_authentic_screenshot),
-                )
-
-            assets = manifest.visual_assets
-
-            # 9 & 10. Render + Quality Control + Automatic Repair Loop
+            # 8, 9 & 10. Visuals + Render + Quality Control
             out_name = f"{_safe_slug(idea.slug)}_{video_format.value}_{manifest.project_id[:15]}.mp4"
             output_mp4 = self.cfg.output_dir / out_name
             render_cfg = self.cfg.raw.get("render", {})
-            transitions = [s.transition for s in storyboard.scenes]
+            visuals_cfg = self.cfg.raw.get("visuals", {})
+            requested_backend = (renderer_override or visuals_cfg.get("backend", "hyperframes")).strip().lower()
+            hf_ok, hf_reason = is_hyperframes_available(self.cfg)
+            use_hyperframes = requested_backend in {"auto", "hyperframes"} and hf_ok
+            if requested_backend == "hyperframes" and not hf_ok:
+                self.logger.warning("HyperFrames no disponible (%s); usando motor Pillow.", hf_reason)
 
-            force_x264 = False
-            max_retries = self.cfg.max_qc_retries
+            lint_report_path: Path | None = None
+            events_json_path: str | None = None
 
-            for attempt in range(max_retries + 1):
+            if use_hyperframes:
                 t0 = time.perf_counter()
-                rendered_path, encoder_used = render_final_video(
-                    visual_assets=assets,
-                    audio_mix_path=mix_plan.mixed_wav,
-                    output_mp4_path=output_mp4,
-                    ass_path=subs.ass_path,
-                    transitions=transitions,
-                    transition_duration_s=self.cfg.transition_duration_s,
-                    fps=self.cfg.fps,
-                    prefer_hardware=bool(render_cfg.get("prefer_hardware_encoder", True)),
-                    force_x264=force_x264,
-                    audio_bitrate=str(render_cfg.get("audio_bitrate", "192k")),
-                    x264_preset=str(render_cfg.get("x264_preset", "fast")),
-                    x264_crf=int(render_cfg.get("x264_crf", 20)),
-                    target_duration_s=mix_plan.total_duration_s,
-                )
-                manifest.output_mp4 = rendered_path
-                manifest.encoder_used = encoder_used
-                _mark_done(manifest, "render", time.perf_counter() - t0)
-                self.logger.info("Render completado (intento %d): %s [encoder=%s]", attempt + 1, rendered_path, encoder_used)
-
-                t0 = time.perf_counter()
-                qc: QCReport = validate_video(
-                    video_path=rendered_path,
-                    expected_format=video_format,
-                    expected_audio_dur_s=mix_plan.total_duration_s,
-                    ass_path=subs.ass_path,
-                    srt_path=subs.srt_path,
+                hf_proj = build_hyperframes_project(
                     storyboard=storyboard,
+                    voice_clips=voice_clips,
+                    cfg=self.cfg,
+                    truth_base=self.truth_base,
+                    project_dir=pdir,
+                    total_duration_s=mix_plan.total_duration_s,
+                    narration_wav=narration_wav,
                 )
-                manifest.qc_report = qc
-                (pdir / "qc_report.json").write_text(qc.model_dump_json(indent=2), encoding="utf-8")
-                _mark_done(manifest, "quality_control", time.perf_counter() - t0)
+                manifest.visual_assets = [
+                    VisualAsset(
+                        scene_index=sc.index,
+                        scene_id=sc.scene_id,
+                        video_path=str(hf_proj.index_html),
+                        width=hf_proj.width,
+                        height=hf_proj.height,
+                        fps=hf_proj.fps,
+                        duration_s=sc.estimated_duration_s,
+                        visual_type=sc.visual_type,
+                        used_authentic_screenshot=(hf_proj.used_authentic_media_count > 0),
+                        cached=False,
+                    )
+                    for sc in storyboard.scenes
+                ]
+                _mark_done(manifest, "visuals", time.perf_counter() - t0)
+                self.logger.info(
+                    "HyperFrames proyecto listo: %d escenas | %d con media real | theme=%s",
+                    hf_proj.scene_count,
+                    hf_proj.used_authentic_media_count,
+                    hf_proj.theme_name,
+                )
 
-                if qc.passed:
+                try:
+                    t0 = time.perf_counter()
+                    rendered_path, encoder_used, events_json_path, _lint_rep = render_hyperframes_video(
+                        hf_project=hf_proj,
+                        audio_mix_path=mix_plan.mixed_wav,
+                        output_mp4_path=output_mp4,
+                        fps=self.cfg.fps,
+                        crf=int(render_cfg.get("x264_crf", 19)),
+                        preset=str(render_cfg.get("x264_preset", "fast")),
+                        grain=0.02,
+                        run_lint=True,
+                        project_dir=pdir,
+                        cfg=self.cfg,
+                    )
+                    lp = pdir / "lint_report.json"
+                    lint_report_path = lp if lp.is_file() else None
+                    manifest.output_mp4 = rendered_path
+                    manifest.encoder_used = encoder_used
+                    _mark_done(manifest, "render", time.perf_counter() - t0)
+                    self.logger.info(
+                        "Render HyperFrames completado: %s [encoder=%s]",
+                        rendered_path,
+                        encoder_used,
+                    )
+
+                    t0 = time.perf_counter()
+                    qc: QCReport = validate_video(
+                        video_path=rendered_path,
+                        expected_format=video_format,
+                        expected_audio_dur_s=mix_plan.total_duration_s,
+                        ass_path=subs.ass_path,
+                        srt_path=subs.srt_path,
+                        storyboard=storyboard,
+                        lint_report_path=lint_report_path,
+                        events_json_path=events_json_path,
+                        project_dir=pdir,
+                    )
+                    manifest.qc_report = qc
+                    (pdir / "qc_report.json").write_text(qc.model_dump_json(indent=2), encoding="utf-8")
+                    _mark_done(manifest, "quality_control", time.perf_counter() - t0)
+
+                    if not qc.passed:
+                        failed = [f"{c.name}: {c.detail}" for c in qc.checks if not c.passed and c.severity == "error"]
+                        self.logger.warning("QC HyperFrames detectó fallos: %s", " | ".join(failed))
+                        manifest.errors.extend(failed)
+                        raise RuntimeError(f"QC HyperFrames falló: {' | '.join(failed)}")
+
                     self.logger.info(
                         "QC APROBADO (%d/%d checks) | %.2fs | %dx%d | %.2f MB",
                         sum(1 for c in qc.checks if c.passed),
@@ -413,42 +460,124 @@ class AutonomousPipeline:
                         qc.height,
                         qc.file_size_bytes / (1024 * 1024),
                     )
-                    break
+                except Exception as hf_exc:
+                    if requested_backend == "hyperframes":
+                        raise
+                    self.logger.warning(
+                        "Render HyperFrames falló (%s); haciendo fallback al motor Pillow + FFmpeg.",
+                        hf_exc,
+                    )
+                    use_hyperframes = False
+                    manifest.visual_assets = []
+                    manifest.errors.clear()
 
-                failed = [f"{c.name}: {c.detail}" for c in qc.checks if not c.passed and c.severity == "error"]
-                self.logger.warning("QC detectó fallos (intento %d): %s", attempt + 1, " | ".join(failed))
-
-                if attempt >= max_retries:
-                    manifest.errors.extend(failed)
-                    raise RuntimeError(f"QC falló tras {max_retries + 1} intentos: {' | '.join(failed)}")
-
-                manifest.qc_retries += 1
-                actions = set(qc.repair_actions)
-                if "fallback_x264" in actions or encoder_used != "libx264":
-                    self.logger.info("Auto-reparación: cambiando encoder a libx264")
-                    force_x264 = True
-                if "re_render_visuals" in actions:
-                    self.logger.info("Auto-reparación: regenerando clips visuales sin caché")
-                    assets = render_storyboard_visuals(
+            if not use_hyperframes:
+                # Classic Pillow + FFmpeg backend (preserved as fallback / explicit --renderer pillow)
+                if "visuals" not in manifest.completed_stages or not manifest.visual_assets:
+                    t0 = time.perf_counter()
+                    assets: list[VisualAsset] = render_storyboard_visuals(
                         storyboard,
                         voice_clips,
                         self.cfg,
                         truth_base=self.truth_base,
                         transition_duration_s=self.cfg.transition_duration_s,
                         total_audio_duration_s=mix_plan.total_duration_s,
-                        force_rerender=True,
                     )
                     manifest.visual_assets = assets
-                if "re_mix_audio" in actions:
-                    self.logger.info("Auto-reparación: re-mezclando audio maestro")
-                    mix_plan = self.audio_mixer.mix_master_audio(
-                        storyboard, voice_clips, narration_wav, total_audio_dur, pdir
+                    _mark_done(manifest, "visuals", time.perf_counter() - t0)
+                    self.logger.info(
+                        "Visuales generados: %d escenas | cached=%d | capturas_reales=%d",
+                        len(assets),
+                        sum(1 for a in assets if a.cached),
+                        sum(1 for a in assets if a.used_authentic_screenshot),
                     )
-                    manifest.audio_mix = mix_plan
-                if "re_wrap_subtitles" in actions:
-                    self.logger.info("Auto-reparación: regenerando subtítulos ASS/SRT")
-                    subs = generate_subtitles(storyboard, voice_clips, pdir, total_duration_s=mix_plan.total_duration_s)
-                    manifest.subtitles = subs
+
+                assets = manifest.visual_assets
+                transitions = [s.transition for s in storyboard.scenes]
+                force_x264 = False
+                max_retries = self.cfg.max_qc_retries
+
+                for attempt in range(max_retries + 1):
+                    t0 = time.perf_counter()
+                    rendered_path, encoder_used = render_final_video(
+                        visual_assets=assets,
+                        audio_mix_path=mix_plan.mixed_wav,
+                        output_mp4_path=output_mp4,
+                        ass_path=subs.ass_path,
+                        transitions=transitions,
+                        transition_duration_s=self.cfg.transition_duration_s,
+                        fps=self.cfg.fps,
+                        prefer_hardware=bool(render_cfg.get("prefer_hardware_encoder", True)),
+                        force_x264=force_x264,
+                        audio_bitrate=str(render_cfg.get("audio_bitrate", "192k")),
+                        x264_preset=str(render_cfg.get("x264_preset", "fast")),
+                        x264_crf=int(render_cfg.get("x264_crf", 20)),
+                        target_duration_s=mix_plan.total_duration_s,
+                    )
+                    manifest.output_mp4 = rendered_path
+                    manifest.encoder_used = encoder_used
+                    _mark_done(manifest, "render", time.perf_counter() - t0)
+                    self.logger.info("Render completado (intento %d): %s [encoder=%s]", attempt + 1, rendered_path, encoder_used)
+
+                    t0 = time.perf_counter()
+                    qc = validate_video(
+                        video_path=rendered_path,
+                        expected_format=video_format,
+                        expected_audio_dur_s=mix_plan.total_duration_s,
+                        ass_path=subs.ass_path,
+                        srt_path=subs.srt_path,
+                        storyboard=storyboard,
+                    )
+                    manifest.qc_report = qc
+                    (pdir / "qc_report.json").write_text(qc.model_dump_json(indent=2), encoding="utf-8")
+                    _mark_done(manifest, "quality_control", time.perf_counter() - t0)
+
+                    if qc.passed:
+                        self.logger.info(
+                            "QC APROBADO (%d/%d checks) | %.2fs | %dx%d | %.2f MB",
+                            sum(1 for c in qc.checks if c.passed),
+                            len(qc.checks),
+                            qc.duration_s,
+                            qc.width,
+                            qc.height,
+                            qc.file_size_bytes / (1024 * 1024),
+                        )
+                        break
+
+                    failed = [f"{c.name}: {c.detail}" for c in qc.checks if not c.passed and c.severity == "error"]
+                    self.logger.warning("QC detectó fallos (intento %d): %s", attempt + 1, " | ".join(failed))
+
+                    if attempt >= max_retries:
+                        manifest.errors.extend(failed)
+                        raise RuntimeError(f"QC falló tras {max_retries + 1} intentos: {' | '.join(failed)}")
+
+                    manifest.qc_retries += 1
+                    actions = set(qc.repair_actions)
+                    if "fallback_x264" in actions or encoder_used != "libx264":
+                        self.logger.info("Auto-reparación: cambiando encoder a libx264")
+                        force_x264 = True
+                    if "re_render_visuals" in actions:
+                        self.logger.info("Auto-reparación: regenerando clips visuales sin caché")
+                        assets = render_storyboard_visuals(
+                            storyboard,
+                            voice_clips,
+                            self.cfg,
+                            truth_base=self.truth_base,
+                            transition_duration_s=self.cfg.transition_duration_s,
+                            total_audio_duration_s=mix_plan.total_duration_s,
+                            force_rerender=True,
+                        )
+                        manifest.visual_assets = assets
+                    if "re_mix_audio" in actions:
+                        self.logger.info("Auto-reparación: re-mezclando audio maestro")
+                        mix_plan = self.audio_mixer.mix_master_audio(
+                            storyboard, voice_clips, narration_wav, total_audio_dur, pdir
+                        )
+                        manifest.audio_mix = mix_plan
+                    if "re_wrap_subtitles" in actions:
+                        self.logger.info("Auto-reparación: regenerando subtítulos ASS/SRT")
+                        subs = generate_subtitles(storyboard, voice_clips, pdir, total_duration_s=mix_plan.total_duration_s)
+                        manifest.subtitles = subs
 
             # 11. Save Final Metadata & Copy ASS/SRT alongside output
             meta_path = _write_metadata(manifest, self.cfg)

@@ -23,6 +23,7 @@ from providers.base import AIProvider
 # ---------------------------------------------------------------------------
 
 VISUAL_THEMES: dict[str, tuple[str, str]] = {
+    "paper_studio": ("#FF6B1A", "#111111"),
     "cyber_emerald": ("#10B981", "#A3E635"),
     "studio_crimson": ("#FF3355", "#FFB020"),
     "electric_cobalt": ("#38BDF8", "#6366F1"),
@@ -32,10 +33,11 @@ VISUAL_THEMES: dict[str, tuple[str, str]] = {
 }
 
 APP_THEME_PREFERENCES: dict[str, list[str]] = {
-    "safetune": ["arctic_minimal", "cyber_emerald"],
-    "streamlite": ["studio_crimson", "sunset_amber"],
-    "clipcut": ["electric_cobalt", "neon_violet"],
+    "safetune": ["paper_studio", "arctic_minimal", "cyber_emerald"],
+    "streamlite": ["studio_crimson", "paper_studio", "sunset_amber"],
+    "clipcut": ["electric_cobalt", "paper_studio", "neon_violet"],
     "ecosystem": [
+        "paper_studio",
         "neon_violet",
         "cyber_emerald",
         "electric_cobalt",

@@ -58,6 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--theme",
         choices=[
             "auto",
+            "paper_studio",
             "cyber_emerald",
             "studio_crimson",
             "electric_cobalt",
@@ -67,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
         ],
         default="auto",
         help="Tema visual y fondo animado o 'auto' para rotación inteligente.",
+    )
+    parser.add_argument(
+        "--renderer",
+        choices=["auto", "hyperframes", "pillow"],
+        default="auto",
+        help="Motor visual ('auto'/'hyperframes' usa HTML/GSAP/Disney+Chrome CDP; 'pillow' usa fallback clásico).",
     )
     parser.add_argument(
         "--voice",
@@ -141,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
 
     theme_override = None if args.theme == "auto" else args.theme
     voice_override = None if args.voice == "auto" else _VOICE_ALIASES.get(args.voice, args.voice)
+    renderer_override = None if args.renderer == "auto" else args.renderer
 
     pipeline = AutonomousPipeline(cfg)
     manifest = pipeline.run(
@@ -151,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         record_history=not args.no_history,
         theme_override=theme_override,
         voice_override=voice_override,
+        renderer_override=renderer_override,
     )
 
     summary = {

@@ -1,0 +1,392 @@
+[
+ {
+  "t": 0,
+  "frame": 0,
+  "type": "show",
+  "label": "#scene-0"
+ },
+ {
+  "t": 0.0333,
+  "frame": 1,
+  "type": "show",
+  "label": "#hk-hl-0"
+ },
+ {
+  "t": 0.0333,
+  "frame": 1,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 0.0667,
+  "frame": 2,
+  "type": "show",
+  "label": "#hk-pill-0"
+ },
+ {
+  "t": 0.1667,
+  "frame": 5,
+  "type": "show",
+  "label": "#hk-col-0-0"
+ },
+ {
+  "t": 0.2667,
+  "frame": 8,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 0.3,
+  "frame": 9,
+  "type": "show",
+  "label": "#hk-col-0-1"
+ },
+ {
+  "t": 0.4,
+  "frame": 12,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 0.4333,
+  "frame": 13,
+  "type": "show",
+  "label": "#hk-col-0-2"
+ },
+ {
+  "t": 0.5333,
+  "frame": 16,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 0.7,
+  "frame": 21,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 1,
+  "frame": 30,
+  "type": "press",
+  "label": "squash_press"
+ },
+ {
+  "t": 6.3667,
+  "frame": 191,
+  "type": "show",
+  "label": "#scene-1"
+ },
+ {
+  "t": 6.3667,
+  "frame": 191,
+  "type": "cut",
+  "label": "scene_1_metric_highlight"
+ },
+ {
+  "t": 6.3667,
+  "frame": 191,
+  "type": "show",
+  "label": "#mt-hl-1"
+ },
+ {
+  "t": 6.3667,
+  "frame": 191,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 6.4667,
+  "frame": 194,
+  "type": "show",
+  "label": "#mt-card-1"
+ },
+ {
+  "t": 6.5667,
+  "frame": 197,
+  "type": "count",
+  "label": "start 0"
+ },
+ {
+  "t": 6.7333,
+  "frame": 202,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 7.3,
+  "frame": 219,
+  "type": "show",
+  "label": "#mt-dot-1"
+ },
+ {
+  "t": 7.3,
+  "frame": 219,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 7.7,
+  "frame": 231,
+  "type": "count",
+  "label": "land 38"
+ },
+ {
+  "t": 14.1667,
+  "frame": 425,
+  "type": "show",
+  "label": "#scene-2"
+ },
+ {
+  "t": 14.1667,
+  "frame": 425,
+  "type": "cut",
+  "label": "scene_2_terminal_demo"
+ },
+ {
+  "t": 14.1667,
+  "frame": 425,
+  "type": "show",
+  "label": "#tm-hl-2"
+ },
+ {
+  "t": 14.1667,
+  "frame": 425,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 14.3,
+  "frame": 429,
+  "type": "show",
+  "label": "#tm-card-2"
+ },
+ {
+  "t": 14.5,
+  "frame": 435,
+  "type": "type",
+  "label": "start"
+ },
+ {
+  "t": 14.5667,
+  "frame": 437,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 14.6333,
+  "frame": 439,
+  "type": "show",
+  "label": "#tm-pl-2"
+ },
+ {
+  "t": 14.8333,
+  "frame": 445,
+  "type": "show",
+  "label": "#tm-pr-2"
+ },
+ {
+  "t": 17.3667,
+  "frame": 521,
+  "type": "type",
+  "label": "end"
+ },
+ {
+  "t": 21.1,
+  "frame": 633,
+  "type": "show",
+  "label": "#scene-3"
+ },
+ {
+  "t": 21.1,
+  "frame": 633,
+  "type": "cut",
+  "label": "scene_3_app_showcase"
+ },
+ {
+  "t": 21.1,
+  "frame": 633,
+  "type": "show",
+  "label": "#as-hl-3"
+ },
+ {
+  "t": 21.1,
+  "frame": 633,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 21.2333,
+  "frame": 637,
+  "type": "show",
+  "label": "#as-frame-3"
+ },
+ {
+  "t": 21.5,
+  "frame": 645,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 21.5,
+  "frame": 645,
+  "type": "show",
+  "label": "#as-pill-3"
+ },
+ {
+  "t": 21.5667,
+  "frame": 647,
+  "type": "show",
+  "label": "#as-cur-3"
+ },
+ {
+  "t": 24.3667,
+  "frame": 731,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 24.4,
+  "frame": 732,
+  "type": "press",
+  "label": "target_press"
+ },
+ {
+  "t": 24.4,
+  "frame": 732,
+  "type": "show",
+  "label": "#as-rip-3"
+ },
+ {
+  "t": 27.4333,
+  "frame": 823,
+  "type": "show",
+  "label": "#scene-4"
+ },
+ {
+  "t": 27.4333,
+  "frame": 823,
+  "type": "cut",
+  "label": "scene_4_comparison_split"
+ },
+ {
+  "t": 27.4333,
+  "frame": 823,
+  "type": "show",
+  "label": "#cp-hl-4"
+ },
+ {
+  "t": 27.4333,
+  "frame": 823,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 27.5667,
+  "frame": 827,
+  "type": "show",
+  "label": "#cp-old-4"
+ },
+ {
+  "t": 27.8,
+  "frame": 834,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 27.8,
+  "frame": 834,
+  "type": "show",
+  "label": "#cp-new-4"
+ },
+ {
+  "t": 28.0667,
+  "frame": 842,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 30.2667,
+  "frame": 908,
+  "type": "press",
+  "label": "squash_press"
+ },
+ {
+  "t": 35.1,
+  "frame": 1053,
+  "type": "show",
+  "label": "#scene-5"
+ },
+ {
+  "t": 35.1,
+  "frame": 1053,
+  "type": "cut",
+  "label": "scene_5_cta_card"
+ },
+ {
+  "t": 35.1,
+  "frame": 1053,
+  "type": "show",
+  "label": "#cta-logo-5"
+ },
+ {
+  "t": 35.1,
+  "frame": 1053,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 35.2333,
+  "frame": 1057,
+  "type": "show",
+  "label": "#cta-brand-5"
+ },
+ {
+  "t": 35.2333,
+  "frame": 1057,
+  "type": "oversize",
+  "label": "oversize_arrival"
+ },
+ {
+  "t": 35.3667,
+  "frame": 1061,
+  "type": "show",
+  "label": "#cta-btn-5"
+ },
+ {
+  "t": 35.5667,
+  "frame": 1067,
+  "type": "show",
+  "label": "#cta-sub-5"
+ },
+ {
+  "t": 35.6333,
+  "frame": 1069,
+  "type": "impact",
+  "label": "squash_land"
+ },
+ {
+  "t": 40.6667,
+  "frame": 1220,
+  "type": "show",
+  "label": "#cta-cur-5"
+ },
+ {
+  "t": 41.2667,
+  "frame": 1238,
+  "type": "click",
+  "label": "cursor_click"
+ },
+ {
+  "t": 41.3,
+  "frame": 1239,
+  "type": "press",
+  "label": "target_press"
+ },
+ {
+  "t": 41.3,
+  "frame": 1239,
+  "type": "show",
+  "label": "#cta-rip-5"
+ }
+]

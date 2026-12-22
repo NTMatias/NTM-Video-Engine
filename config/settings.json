@@ -1,6 +1,6 @@
 {
   "engine_name": "NTM Autonomous Video Engine",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "default_format": "vertical",
   "fps": 30,
   "transition_duration_s": 0.35,
@@ -57,8 +57,8 @@
     "default_rate": "+2%",
     "default_pitch": "+0Hz",
     "elevenlabs_model": "eleven_multilingual_v2",
-    "elevenlabs_voice_id": "pNInz6obpgDQGcFmaJgB",
-    "elevenlabs_rpd_limit": 40,
+    "elevenlabs_voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+    "elevenlabs_rpd_limit": 80,
     "gemini_tts_model": "gemini-2.5-flash-preview-tts",
     "gemini_tts_voices": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
     "gemini_tts_rpd_limit": 15,
@@ -78,10 +78,12 @@
     "loudnorm_lra": 11.0
   },
   "visuals": {
+    "backend": "hyperframes",
     "capture_real_apps": true,
     "demo_duration_s": 5.0,
     "demo_fps": 15,
     "themes": [
+      "paper_studio",
       "cyber_emerald",
       "studio_crimson",
       "electric_cobalt",

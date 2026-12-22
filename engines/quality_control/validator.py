@@ -161,6 +161,111 @@ def _check_subtitle_bounds(
     )
 
 
+def _check_motionmaxxing_lint(lint_report_path: Path | None) -> QCCheckResult:
+    if lint_report_path is None or not lint_report_path.is_file():
+        return QCCheckResult(
+            name="motionmaxxing_lint",
+            passed=True,
+            detail="Sin lint_report.json (omitido).",
+            severity="warning",
+        )
+    try:
+        data = json.loads(lint_report_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return QCCheckResult(
+            name="motionmaxxing_lint",
+            passed=False,
+            detail=f"No se pudo leer lint_report.json: {exc}",
+            severity="error",
+        )
+    gate = str(data.get("gate", "")).upper()
+    fails = data.get("fails") or []
+    warns = data.get("warns") or data.get("warnings") or []
+    if gate == "PASS" and len(fails) == 0:
+        return QCCheckResult(
+            name="motionmaxxing_lint",
+            passed=True,
+            detail=f"Gate G5 PASS (0 FAIL, {len(warns)} WARN).",
+            severity="error",
+        )
+    return QCCheckResult(
+        name="motionmaxxing_lint",
+        passed=False,
+        detail=f"Gate G5 FAIL ({len(fails)} FAIL, {len(warns)} WARN): {str(fails[:3])[:220]}",
+        severity="error",
+    )
+
+
+def _check_motionmaxxing_look(
+    video_path: Path,
+    project_dir: Path | None,
+    events_json_path: Path | None,
+    expected_audio_dur_s: float | None,
+) -> QCCheckResult:
+    if project_dir is None:
+        return QCCheckResult(
+            name="motionmaxxing_look",
+            passed=True,
+            detail="Sin project_dir para look.py (omitido).",
+            severity="warning",
+        )
+    look_py = Path(__file__).resolve().parents[2] / "skills" / "motionmaxxing" / "scripts" / "look.py"
+    if not look_py.is_file():
+        return QCCheckResult(
+            name="motionmaxxing_look",
+            passed=True,
+            detail="look.py no encontrado (omitido).",
+            severity="warning",
+        )
+    look_out = project_dir / "look"
+    look_out.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "python", str(look_py), str(video_path),
+        "--out", str(look_out),
+        "--frames", "16",
+        "--hold-warn", "1.4",
+        "--expect-audio",
+    ]
+    if expected_audio_dur_s is not None and expected_audio_dur_s > 0:
+        cmd += ["--expect", f"{expected_audio_dur_s:.2f}", "--expect-tol", "1.0"]
+    if events_json_path is not None and events_json_path.is_file():
+        cmd += ["--events", str(events_json_path)]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except Exception as exc:
+        return QCCheckResult(
+            name="motionmaxxing_look",
+            passed=False,
+            detail=f"look.py falló al ejecutarse: {exc}",
+            severity="error",
+        )
+    gates_file = look_out / "gates.json"
+    if not gates_file.is_file():
+        return QCCheckResult(
+            name="motionmaxxing_look",
+            passed=False,
+            detail=f"look.py no generó gates.json (rc={res.returncode}): {(res.stderr or res.stdout)[-240:]}",
+            severity="error",
+        )
+    gdata = json.loads(gates_file.read_text(encoding="utf-8"))
+    gates = gdata.get("gates") or []
+    failed = [f"{g.get('id')}: {g.get('detail')}" for g in gates if str(g.get("status", "")).upper() == "FAIL"]
+    passed_cnt = sum(1 for g in gates if str(g.get("status", "")).upper() == "PASS")
+    motion_val = gdata.get("motion_mean_luma_diff")
+    ok = len(failed) == 0
+    detail = (
+        f"Gates {passed_cnt}/{len(gates)} PASS (motion={motion_val}/255, sheet={look_out / 'sheet.jpg'})."
+        if ok
+        else f"Gates FAIL: {' | '.join(failed[:3])}"
+    )
+    return QCCheckResult(
+        name="motionmaxxing_look",
+        passed=ok,
+        detail=detail,
+        severity="error",
+    )
+
+
 def validate_video(
     video_path: str | Path,
     expected_format: VideoFormat | None = None,
@@ -171,6 +276,9 @@ def validate_video(
     srt_path: str | Path | None = None,
     storyboard: Storyboard | None = None,
     min_duration_s: float = 10.0,
+    lint_report_path: str | Path | None = None,
+    events_json_path: str | Path | None = None,
+    project_dir: str | Path | None = None,
 ) -> QCReport:
     """Run automated FFprobe/FFmpeg quality control checks and return a QCReport."""
     path = Path(video_path)
@@ -347,6 +455,19 @@ def validate_video(
             repair_action=None,
         )
     )
+
+    # 9 & 10. Optional MotionMaxxing gates (G5 DOM lint + G0/G2/G3 look.py contact sheet)
+    if lint_report_path is not None:
+        _add(_check_motionmaxxing_lint(Path(lint_report_path)))
+    if project_dir is not None:
+        _add(
+            _check_motionmaxxing_look(
+                path,
+                Path(project_dir),
+                Path(events_json_path) if events_json_path else None,
+                expected_audio_dur_s,
+            )
+        )
 
     overall_passed = all(c.passed for c in checks if c.severity == "error")
     report = QCReport(

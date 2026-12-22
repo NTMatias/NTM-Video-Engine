@@ -14,6 +14,7 @@ from engines.visuals.themes import list_theme_names
 def test_six_distinct_visual_themes():
     names = list_theme_names()
     assert set(names) == {
+        "paper_studio",
         "cyber_emerald",
         "studio_crimson",
         "electric_cobalt",
