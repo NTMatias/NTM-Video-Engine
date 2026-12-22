@@ -394,6 +394,10 @@ class AutonomousPipeline:
             # 8, 9 & 10. Visuals + Render + Quality Control
             out_name = f"{_safe_slug(idea.slug)}_{video_format.value}_{manifest.project_id[:15]}.mp4"
             output_mp4 = self.cfg.output_dir / out_name
+            if output_mp4.exists():
+                fresh_tag = datetime.now().strftime("%H%M%S")
+                out_name = f"{_safe_slug(idea.slug)}_{video_format.value}_{manifest.project_id[:15]}_{fresh_tag}.mp4"
+                output_mp4 = self.cfg.output_dir / out_name
             render_cfg = self.cfg.raw.get("render", {})
             visuals_cfg = self.cfg.raw.get("visuals", {})
             requested_backend = (renderer_override or visuals_cfg.get("backend", "hyperframes")).strip().lower()

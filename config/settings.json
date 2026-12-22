@@ -71,8 +71,8 @@
     "inter_scene_pause_s": 0.16
   },
   "audio": {
-    "music_volume_db": -15.5,
-    "sfx_volume_db": -9.5,
+    "music_volume_db": -17.0,
+    "sfx_volume_db": -2.5,
     "loudnorm_i": -14.0,
     "loudnorm_tp": -1.5,
     "loudnorm_lra": 11.0

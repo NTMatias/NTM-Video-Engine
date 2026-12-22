@@ -556,19 +556,21 @@ def generate_sfx_whoosh(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
 
 
 def generate_sfx_pop(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Soft crisp tonal blip (~0.10s)."""
-    dur_s = 0.10
+    """Bright arcade/bubble UI pop (~0.13s)."""
+    dur_s = 0.13
     n = int(round(dur_s * sr))
     t = np.arange(n, dtype=np.float64) / sr
-    freq = 250.0 + 390.0 * np.exp(-t * 58.0)
+    freq = 240.0 + 520.0 * (1.0 - np.exp(-t * 48.0))
     phase = 2.0 * np.pi * np.cumsum(freq) / sr
-    body = np.sin(phase) + 0.22 * np.sin(2.0 * phase) * np.exp(-t * 60.0)
-    env = (1.0 - np.exp(-t * 900.0)) * np.exp(-t * 42.0)
-    sig = _lowpass(body * env, cutoff_hz=3200.0, order=2, sr=sr)
-    stereo = np.column_stack([sig, sig])
+    body = np.sin(phase) + 0.35 * np.sin(2.0 * phase) * np.exp(-t * 28.0) + 0.18 * np.sin(3.0 * phase) * np.exp(-t * 40.0)
+    rng = np.random.default_rng(13)
+    snap = rng.standard_normal(n) * np.exp(-t * 320.0) * 0.42
+    env = (1.0 - np.exp(-t * 1400.0)) * np.exp(-t * 28.0)
+    sig = _bandpass(body * env + snap, 180.0, 5600.0, order=2, sr=sr)
+    stereo = np.column_stack([sig, sig * 0.96])
     peak = float(np.max(np.abs(stereo)))
     if peak > 1e-6:
-        stereo *= 0.78 / peak
+        stereo *= 0.95 / peak
     _write_stereo_pcm16(out_path, stereo.astype(np.float32), sr)
     return out_path
 
@@ -605,14 +607,15 @@ def generate_sfx_riser(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
 
 
 def generate_sfx_chime(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Clean short closing/CTA chord (~0.60s)."""
-    dur_s = 0.60
+    """Bright sparkling closing/CTA chord (~0.65s)."""
+    dur_s = 0.65
     n = int(round(dur_s * sr))
     notes = [
-        (523.25, 0.00, 0.34, 0.38),  # C5
-        (659.25, 0.03, 0.30, 0.50),  # E5
-        (783.99, 0.06, 0.28, 0.62),  # G5
-        (1046.50, 0.09, 0.20, 0.55), # C6
+        (523.25, 0.00, 0.36, 0.34),  # C5
+        (659.25, 0.03, 0.34, 0.48),  # E5
+        (783.99, 0.06, 0.34, 0.62),  # G5
+        (1046.50, 0.09, 0.30, 0.50), # C6
+        (1318.51, 0.12, 0.22, 0.68), # E6
     ]
     out = np.zeros((n, 2), dtype=np.float64)
     for freq, delay_s, amp, pan in notes:
@@ -621,10 +624,10 @@ def generate_sfx_chime(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
         if rem <= 0:
             continue
         t = np.arange(rem, dtype=np.float64) / sr
-        env = (1.0 - np.exp(-t * 220.0)) * np.exp(-t * 6.0)
+        env = (1.0 - np.exp(-t * 280.0)) * np.exp(-t * 5.2)
         tone = (
             np.sin(2.0 * np.pi * freq * t)
-            + 0.20 * np.sin(2.0 * np.pi * freq * 2.0 * t) * np.exp(-t * 9.0)
+            + 0.28 * np.sin(2.0 * np.pi * freq * 2.0 * t) * np.exp(-t * 7.5)
         ) * env * amp
         out[start_i:, 0] += tone * np.sqrt(1.0 - pan)
         out[start_i:, 1] += tone * np.sqrt(pan)
@@ -634,81 +637,152 @@ def generate_sfx_chime(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
 
     peak = float(np.max(np.abs(out)))
     if peak > 1e-6:
-        out *= 0.78 / peak
+        out *= 0.95 / peak
     _write_stereo_pcm16(out_path, out.astype(np.float32), sr)
     return out_path
 
 
 def generate_sfx_click(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Crisp tactile mechanical mouse click (~0.06s)."""
-    dur_s = 0.065
+    """Crisp punchy double mechanical mouse click (~0.095s) unmistakable on phone speakers."""
+    dur_s = 0.095
     n = int(round(dur_s * sr))
     t = np.arange(n, dtype=np.float64) / sr
     rng = np.random.default_rng(7)
-    snap = np.sin(2.0 * np.pi * (2900.0 * np.exp(-t * 95.0)) * t) * np.exp(-t * 140.0)
-    thump = np.sin(2.0 * np.pi * (240.0 * np.exp(-t * 50.0)) * t) * np.exp(-t * 85.0) * 0.85
-    burst = rng.standard_normal(n) * np.exp(-t * 260.0) * 0.55
-    sig = _bandpass(np.column_stack([snap + thump + burst, snap * 0.95 + thump + burst]), 300.0, 6200.0, order=2, sr=sr)
+
+    # Primary click downstroke: crisp high snap (2.4-5.8 kHz) + tactile 340 Hz body
+    snap1 = np.sin(2.0 * np.pi * (4600.0 * np.exp(-t * 110.0) + 1200.0) * t) * np.exp(-t * 160.0)
+    thump1 = np.sin(2.0 * np.pi * (340.0 * np.exp(-t * 42.0)) * t) * np.exp(-t * 72.0) * 0.95
+    noise1 = rng.standard_normal(n) * np.exp(-t * 230.0) * 0.90
+
+    # Micro release bounce at +26 ms for tactile double-click snap
+    d = int(0.026 * sr)
+    snap2 = np.zeros(n, dtype=np.float64)
+    noise2 = np.zeros(n, dtype=np.float64)
+    t2 = t[: n - d]
+    snap2[d:] = np.sin(2.0 * np.pi * (3800.0 * np.exp(-t2 * 130.0) + 1400.0) * t2) * np.exp(-t2 * 185.0) * 0.72
+    noise2[d:] = rng.standard_normal(n - d) * np.exp(-t2 * 260.0) * 0.60
+
+    mono_l = snap1 + thump1 + noise1 + snap2 + noise2
+    mono_r = snap1 * 0.94 + thump1 + noise1 * 0.96 + snap2 * 1.04 + noise2
+    sig = _bandpass(np.column_stack([mono_l, mono_r]), 280.0, 6200.0, order=2, sr=sr)
     peak = float(np.max(np.abs(sig)))
     if peak > 1e-6:
-        sig *= 0.90 / peak
+        sig *= 0.98 / peak
     _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
     return out_path
 
 
 def generate_sfx_slam(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Punchy sub-bass impact slam for stamps/errors/hooks (~0.20s)."""
-    dur_s = 0.20
+    """Heavy cinematic sub-bass impact slam + mid-high crack (~0.26s)."""
+    dur_s = 0.26
     n = int(round(dur_s * sr))
     t = np.arange(n, dtype=np.float64) / sr
-    freq = 44.0 + 135.0 * np.exp(-t * 26.0)
+    freq = 42.0 + 143.0 * np.exp(-t * 24.0)
     phase = 2.0 * np.pi * np.cumsum(freq) / sr
-    body = np.sin(phase) * np.exp(-t * 12.0) + 0.35 * np.sin(phase * 2.0) * np.exp(-t * 24.0)
+    body = (
+        np.sin(phase) * np.exp(-t * 10.0)
+        + 0.45 * np.sin(phase * 2.0) * np.exp(-t * 18.0)
+        + 0.22 * np.sin(phase * 3.0) * np.exp(-t * 28.0)
+    )
     rng = np.random.default_rng(21)
-    hit = _lowpass(rng.standard_normal(n) * np.exp(-t * 55.0), cutoff_hz=1900.0, order=2, sr=sr) * 0.45
-    sig = np.column_stack([body + hit, body + hit * 0.96])
+    raw_n = rng.standard_normal(n)
+    hit_lo = _lowpass(raw_n * np.exp(-t * 44.0), cutoff_hz=1800.0, order=2, sr=sr) * 0.55
+    crack_hi = _bandpass(raw_n * np.exp(-t * 140.0), 1800.0, 5200.0, order=2, sr=sr) * 0.85
+    sig = np.column_stack([body + hit_lo + crack_hi, body + hit_lo * 0.95 + crack_hi * 1.04])
     peak = float(np.max(np.abs(sig)))
     if peak > 1e-6:
-        sig *= 0.92 / peak
+        sig *= 0.98 / peak
     _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
     return out_path
 
 
 def generate_sfx_swipe(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Fast airy UI swipe/whoosh (~0.16s)."""
-    dur_s = 0.16
+    """Fast punchy airy UI whip/whoosh (~0.20s)."""
+    dur_s = 0.20
     n = int(round(dur_s * sr))
     t = np.arange(n, dtype=np.float64) / sr
     pos = t / dur_s
     rng = np.random.default_rng(99)
     noise = np.column_stack([rng.standard_normal(n), rng.standard_normal(n)])
-    lo = _bandpass(noise, 500.0, 2200.0, order=2, sr=sr)
-    hi = _bandpass(noise, 2200.0, 6200.0, order=2, sr=sr)
-    env = np.sin(np.pi * pos) ** 1.35
-    out = (lo * (1.0 - pos)[:, None] + hi * pos[:, None]) * env[:, None]
-    out[:, 0] *= np.sqrt(1.0 - 0.6 * pos)
-    out[:, 1] *= np.sqrt(0.4 + 0.6 * pos)
+    lo = _bandpass(noise, 400.0, 2100.0, order=2, sr=sr)
+    hi = _bandpass(noise, 2100.0, 6500.0, order=2, sr=sr)
+    env = np.sin(np.pi * pos) ** 1.15
+    out = (lo * (1.0 - pos)[:, None] + hi * pos[:, None] * 1.25) * env[:, None]
+    out[:, 0] *= np.sqrt(1.0 - 0.65 * pos)
+    out[:, 1] *= np.sqrt(0.35 + 0.65 * pos)
     peak = float(np.max(np.abs(out)))
     if peak > 1e-6:
-        out *= 0.85 / peak
+        out *= 0.94 / peak
     _write_stereo_pcm16(out_path, out.astype(np.float32), sr)
     return out_path
 
 
 def generate_sfx_ding(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Bright sparkling double-bell ding for focus locks & completions (~0.22s)."""
-    dur_s = 0.22
+    """Bright coin/achievement double-bell ding D6 + G6 + D7 shimmer (~0.28s)."""
+    dur_s = 0.28
     n = int(round(dur_s * sr))
     t = np.arange(n, dtype=np.float64) / sr
-    n1 = np.sin(2.0 * np.pi * 1174.66 * t) * np.exp(-t * 16.0)
+    n1 = (np.sin(2.0 * np.pi * 1174.66 * t) + 0.28 * np.sin(2.0 * np.pi * 2349.32 * t) * np.exp(-t * 22.0)) * np.exp(-t * 14.0)
     n2 = np.zeros(n, dtype=np.float64)
     d = int(0.055 * sr)
     t2 = t[: n - d]
-    n2[d:] = np.sin(2.0 * np.pi * 1567.98 * t2) * np.exp(-t2 * 14.0) * 0.9
-    sig = np.column_stack([n1 + n2 * 0.95, n1 * 0.92 + n2])
+    n2[d:] = (
+        np.sin(2.0 * np.pi * 1567.98 * t2)
+        + 0.35 * np.sin(2.0 * np.pi * 2349.32 * t2) * np.exp(-t2 * 16.0)
+    ) * np.exp(-t2 * 11.0) * 1.05
+    sig = np.column_stack([n1 + n2 * 0.92, n1 * 0.90 + n2])
     peak = float(np.max(np.abs(sig)))
     if peak > 1e-6:
-        sig *= 0.82 / peak
+        sig *= 0.95 / peak
+    _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
+    return out_path
+
+
+def generate_sfx_error(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Double dissonant alert/error buzzer (~0.24s) for rejections & warnings."""
+    dur_s = 0.24
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+
+    def _buzz_wave(tt: np.ndarray) -> np.ndarray:
+        w = (
+            np.sin(2.0 * np.pi * 185.0 * tt)
+            + 0.90 * np.sin(2.0 * np.pi * 198.0 * tt)
+            + 0.55 * np.sin(2.0 * np.pi * 370.0 * tt)
+            + 0.45 * np.sin(2.0 * np.pi * 396.0 * tt)
+            + 0.30 * np.sin(2.0 * np.pi * 555.0 * tt)
+        )
+        return np.tanh(w * 0.65)
+
+    p1 = np.zeros(n, dtype=np.float64)
+    p2 = np.zeros(n, dtype=np.float64)
+    l1 = int(0.088 * sr)
+    p1[:l1] = _buzz_wave(t[:l1]) * (1.0 - np.exp(-t[:l1] * 400.0)) * np.exp(-t[:l1] * 14.0)
+    s2 = int(0.105 * sr)
+    l2 = n - s2
+    t2 = t[:l2]
+    p2[s2:] = _buzz_wave(t2) * (1.0 - np.exp(-t2 * 400.0)) * np.exp(-t2 * 10.5) * 1.12
+
+    sig = _lowpass(np.column_stack([p1 + p2, (p1 + p2) * 0.96]), cutoff_hz=3200.0, order=2, sr=sr)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 1e-6:
+        sig *= 0.95 / peak
+    _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
+    return out_path
+
+
+def generate_sfx_tick(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Ultra-crisp bright UI tick (~0.05s) for progress counters & kinetic word pops."""
+    dur_s = 0.05
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    rng = np.random.default_rng(31)
+    ping = np.sin(2.0 * np.pi * 3200.0 * t) * np.exp(-t * 145.0)
+    click = rng.standard_normal(n) * np.exp(-t * 380.0) * 0.45
+    sig = _bandpass(np.column_stack([ping + click, ping * 0.95 + click]), 1400.0, 6800.0, order=2, sr=sr)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 1e-6:
+        sig *= 0.90 / peak
     _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
     return out_path
 
@@ -745,7 +819,7 @@ class AudioMixer:
         mood = self._resolve_mood(music_mood)
         filename, gen_fn = _MUSIC_GENERATORS[mood]
         music_path = self.cfg.audio_assets_dir / filename
-        sfx_dir = self.cfg.audio_assets_dir / "sfx"
+        sfx_dir = self.cfg.audio_assets_dir / "sfx_v2"
         sfx_dir.mkdir(parents=True, exist_ok=True)
 
         if not _is_valid_stereo_wav(music_path, min_duration_s=20.0):
@@ -761,6 +835,8 @@ class AudioMixer:
             "slam": generate_sfx_slam,
             "swipe": generate_sfx_swipe,
             "ding": generate_sfx_ding,
+            "error": generate_sfx_error,
+            "tick": generate_sfx_tick,
         }
         sfx_paths: dict[str, Path] = {}
         for name, sfx_gen in generators.items():
@@ -832,9 +908,8 @@ class AudioMixer:
                 str(ev.get("scene_id", "fx")),
             )
 
-        peak = float(np.max(np.abs(buffer)))
-        if peak > 0.98:
-            buffer *= 0.98 / peak
+        # Soft limiter so simultaneous hits stay punchy instead of ducking the whole SFX bus
+        buffer = (np.tanh(buffer * 1.15) / np.tanh(1.15)).astype(np.float32) * 0.96
 
         _write_stereo_pcm16(out_path, buffer, SAMPLE_RATE)
         return sfx_events

@@ -248,23 +248,23 @@
   }
 
   /**
-   * 8. Secondary Action — expanding vector ring ripple on click/impact.
+   * 8. Secondary Action — expanding bright vector ring ripple on click/impact.
    */
   function rippleBurst(M, rippleEl, frame, cx, cy, maxSize) {
     var r = asList(rippleEl)[0];
     if (!r) return;
-    var durF = 14;
+    var durF = 20;
     r.style.left = (cx - maxSize / 2) + 'px';
     r.style.top = (cy - maxSize / 2) + 'px';
     r.style.width = maxSize + 'px';
     r.style.height = maxSize + 'px';
     M.show(r, frame, frame + durF + 1);
     M.kf(r, 'scale', [
-      [frame, 0.15, 'cruise'],
-      [frame + durF, 1.35, 'softLand'],
+      [frame, 0.12, 'cruise'],
+      [frame + durF, 1.55, 'softLand'],
     ]);
     M.kf(r, 'opacity', [
-      [frame, 0.9, 'cruise'],
+      [frame, 1.0, 'cruise'],
       [frame + durF, 0.0, 'softLand'],
     ]);
   }
@@ -431,27 +431,103 @@
       if (opts.burstEl) {
         spawnClickBurst(M, opts.burstEl, clickFrame + 1, burstPt.x, burstPt.y);
       }
+      if (opts.flashRing) {
+        buttonFlash(M, opts.flashRing, clickFrame, opts.flashFill || 'rgba(56,189,248,0.46)', opts.flashGlow || '#38BDF8');
+      }
+      if (opts.screenFlashEl) {
+        screenFlash(M, opts.screenFlashEl, clickFrame, opts.screenFlashPeak != null ? opts.screenFlashPeak : 0.30);
+      }
     }
   }
 
   /**
-   * 8b. Radial spark burst at exact click coordinates.
+   * 8b. Large dramatic radial spark burst at exact click/impact coordinates.
    */
   function spawnClickBurst(M, burstEl, frame, cx, cy) {
     var b = asList(burstEl)[0];
     if (!b) return;
     b.style.left = cx + 'px';
     b.style.top = cy + 'px';
-    var durF = 14;
+    var durF = 20;
     M.show(b, frame, frame + durF + 1);
     M.kf(b, 'scale', [
-      [frame, 0.3, 'cruise'],
-      [frame + durF, 1.55, 'whip'],
+      [frame, 0.25, 'cruise'],
+      [frame + durF, 2.15, 'whip'],
+    ]);
+    M.kf(b, 'rotation', [
+      [frame, 0, 'cruise'],
+      [frame + durF, 28, 'softLand'],
     ]);
     M.kf(b, 'opacity', [
       [frame, 1.0, 'cruise'],
       [frame + durF, 0.0, 'softLand'],
     ]);
+  }
+
+  /**
+   * 8c. Glowing button fill flash on click (lights up real UI focus rings or CTA buttons).
+   */
+  function buttonFlash(M, ringEl, frame, fillRgba, glowColor) {
+    var el = asList(ringEl)[0];
+    if (!el) return;
+    var fill = fillRgba || 'rgba(56,189,248,0.42)';
+    var glow = glowColor || '#38BDF8';
+    var cs = window.getComputedStyle(el);
+    var origBg = el.style.backgroundColor || cs.backgroundColor || 'rgba(0,0,0,0)';
+    var origShadow = el.style.boxShadow || (cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '0 0 28px rgba(56,189,248,0.65)');
+    M.kf(el, 'backgroundColor', [
+      [frame - 1, origBg, 'cruise'],
+      [frame + 1, fill, 'cruise'],
+      [frame + 12, origBg, 'softLand'],
+    ]);
+    M.kf(el, 'boxShadow', [
+      [frame - 1, origShadow, 'cruise'],
+      [frame + 1, '0 0 58px ' + glow + ', inset 0 0 36px ' + glow, 'cruise'],
+      [frame + 12, origShadow, 'softLand'],
+    ]);
+    M.kf(el, 'scale', [
+      [frame, 1.0, 'cruise'],
+      [frame + 3, 1.16, 'whip'],
+      [frame + 12, 1.0, 'softLand'],
+    ]);
+  }
+
+  /**
+   * 8d. Full-screen radial impact flash overlay (8 frames, zero dead energy).
+   */
+  function screenFlash(M, flashEl, frame, peakOpacity) {
+    var el = asList(flashEl)[0];
+    if (!el) return;
+    var pk = peakOpacity != null ? peakOpacity : 0.32;
+    M.show(el, frame, frame + 9);
+    M.kf(el, 'opacity', [
+      [frame, 0.0, 'cruise'],
+      [frame + 1, pk, 'cruise'],
+      [frame + 8, 0.0, 'softLand'],
+    ]);
+  }
+
+  /**
+   * 12b. Continuous rhythmic beacon pulse for CTA buttons & live stamps.
+   */
+  function pulseBeacon(M, el, startFrame, endFrame, periodF, scaleMax) {
+    var items = asList(el);
+    if (!items.length) return;
+    var per = periodF != null ? Math.max(8, periodF) : 22;
+    var half = Math.max(4, Math.round(per / 2));
+    var sm = scaleMax != null ? scaleMax : 1.06;
+    var keys = [];
+    var f = startFrame;
+    var hi = false;
+    while (f <= endFrame) {
+      keys.push([f, hi ? sm : 1.0, 'softInOut']);
+      hi = !hi;
+      f += half;
+    }
+    if (keys.length < 2) {
+      keys.push([endFrame, 1.0, 'softInOut']);
+    }
+    M.kf(items, 'scale', keys);
   }
 
   /**
@@ -485,6 +561,9 @@
     arcCursorToEl: arcCursorToEl,
     rippleBurst: rippleBurst,
     spawnClickBurst: spawnClickBurst,
+    buttonFlash: buttonFlash,
+    screenFlash: screenFlash,
+    pulseBeacon: pulseBeacon,
     oversizeArrival: oversizeArrival,
     livingDrift: livingDrift,
     drawStroke: drawStroke,
