@@ -639,6 +639,80 @@ def generate_sfx_chime(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
     return out_path
 
 
+def generate_sfx_click(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Crisp tactile mechanical mouse click (~0.06s)."""
+    dur_s = 0.065
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    rng = np.random.default_rng(7)
+    snap = np.sin(2.0 * np.pi * (2900.0 * np.exp(-t * 95.0)) * t) * np.exp(-t * 140.0)
+    thump = np.sin(2.0 * np.pi * (240.0 * np.exp(-t * 50.0)) * t) * np.exp(-t * 85.0) * 0.85
+    burst = rng.standard_normal(n) * np.exp(-t * 260.0) * 0.55
+    sig = _bandpass(np.column_stack([snap + thump + burst, snap * 0.95 + thump + burst]), 300.0, 6200.0, order=2, sr=sr)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 1e-6:
+        sig *= 0.90 / peak
+    _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
+    return out_path
+
+
+def generate_sfx_slam(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Punchy sub-bass impact slam for stamps/errors/hooks (~0.20s)."""
+    dur_s = 0.20
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    freq = 44.0 + 135.0 * np.exp(-t * 26.0)
+    phase = 2.0 * np.pi * np.cumsum(freq) / sr
+    body = np.sin(phase) * np.exp(-t * 12.0) + 0.35 * np.sin(phase * 2.0) * np.exp(-t * 24.0)
+    rng = np.random.default_rng(21)
+    hit = _lowpass(rng.standard_normal(n) * np.exp(-t * 55.0), cutoff_hz=1900.0, order=2, sr=sr) * 0.45
+    sig = np.column_stack([body + hit, body + hit * 0.96])
+    peak = float(np.max(np.abs(sig)))
+    if peak > 1e-6:
+        sig *= 0.92 / peak
+    _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
+    return out_path
+
+
+def generate_sfx_swipe(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Fast airy UI swipe/whoosh (~0.16s)."""
+    dur_s = 0.16
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    pos = t / dur_s
+    rng = np.random.default_rng(99)
+    noise = np.column_stack([rng.standard_normal(n), rng.standard_normal(n)])
+    lo = _bandpass(noise, 500.0, 2200.0, order=2, sr=sr)
+    hi = _bandpass(noise, 2200.0, 6200.0, order=2, sr=sr)
+    env = np.sin(np.pi * pos) ** 1.35
+    out = (lo * (1.0 - pos)[:, None] + hi * pos[:, None]) * env[:, None]
+    out[:, 0] *= np.sqrt(1.0 - 0.6 * pos)
+    out[:, 1] *= np.sqrt(0.4 + 0.6 * pos)
+    peak = float(np.max(np.abs(out)))
+    if peak > 1e-6:
+        out *= 0.85 / peak
+    _write_stereo_pcm16(out_path, out.astype(np.float32), sr)
+    return out_path
+
+
+def generate_sfx_ding(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Bright sparkling double-bell ding for focus locks & completions (~0.22s)."""
+    dur_s = 0.22
+    n = int(round(dur_s * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    n1 = np.sin(2.0 * np.pi * 1174.66 * t) * np.exp(-t * 16.0)
+    n2 = np.zeros(n, dtype=np.float64)
+    d = int(0.055 * sr)
+    t2 = t[: n - d]
+    n2[d:] = np.sin(2.0 * np.pi * 1567.98 * t2) * np.exp(-t2 * 14.0) * 0.9
+    sig = np.column_stack([n1 + n2 * 0.95, n1 * 0.92 + n2])
+    peak = float(np.max(np.abs(sig)))
+    if peak > 1e-6:
+        sig *= 0.82 / peak
+    _write_stereo_pcm16(out_path, sig.astype(np.float32), sr)
+    return out_path
+
+
 class AudioMixer:
     """Procedural royalty-free music/SFX generator and FFmpeg ducked master mixer."""
 
@@ -683,6 +757,10 @@ class AudioMixer:
             "pop": generate_sfx_pop,
             "riser": generate_sfx_riser,
             "chime": generate_sfx_chime,
+            "click": generate_sfx_click,
+            "slam": generate_sfx_slam,
+            "swipe": generate_sfx_swipe,
+            "ding": generate_sfx_ding,
         }
         sfx_paths: dict[str, Path] = {}
         for name, sfx_gen in generators.items():
@@ -701,6 +779,7 @@ class AudioMixer:
         sfx_paths: dict[str, Path],
         total_duration_s: float,
         out_path: Path,
+        extra_sfx_events: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         n_total = max(1, int(round(total_duration_s * SAMPLE_RATE)))
         buffer = np.zeros((n_total, 2), dtype=np.float32)
@@ -711,37 +790,46 @@ class AudioMixer:
         loaded_sfx: dict[str, np.ndarray] = {}
         sfx_events: list[dict[str, Any]] = []
 
-        for scene in sorted(storyboard.scenes, key=lambda s: s.index):
-            sfx_name = scene.sfx
-            if sfx_name == "none" or sfx_name not in sfx_paths:
-                continue
-            clip = clip_by_index.get(scene.index) or clip_by_id.get(scene.scene_id)
-            if clip is None:
-                continue
-
+        def _place(sfx_name: str, start_s: float, gain_db: float = 0.0, scene_index: int = -1, scene_id: str = "") -> None:
+            if sfx_name not in sfx_paths:
+                return
             if sfx_name not in loaded_sfx:
                 loaded_sfx[sfx_name] = _read_stereo_float32(sfx_paths[sfx_name], target_sr=SAMPLE_RATE)
             sfx_data = loaded_sfx[sfx_name]
-
-            start_s = max(0.0, clip.start_s)
-            start_idx = int(round(start_s * SAMPLE_RATE))
+            start_idx = int(round(max(0.0, start_s) * SAMPLE_RATE))
             if start_idx >= n_total:
-                continue
+                return
             end_idx = min(n_total, start_idx + sfx_data.shape[0])
             copy_len = end_idx - start_idx
             if copy_len <= 0:
-                continue
-
-            buffer[start_idx:end_idx] += sfx_data[:copy_len] * sfx_gain
+                return
+            g = sfx_gain * float(10.0 ** (gain_db / 20.0))
+            buffer[start_idx:end_idx] += sfx_data[:copy_len] * g
             sfx_events.append(
                 {
-                    "scene_index": scene.index,
-                    "scene_id": scene.scene_id,
+                    "scene_index": scene_index,
+                    "scene_id": scene_id,
                     "sfx": sfx_name,
-                    "start_s": round(start_s, 4),
+                    "start_s": round(max(0.0, start_s), 4),
                     "duration_s": round(copy_len / float(SAMPLE_RATE), 4),
                     "path": str(sfx_paths[sfx_name]),
                 }
+            )
+
+        for scene in sorted(storyboard.scenes, key=lambda s: s.index):
+            if scene.sfx == "none":
+                continue
+            clip = clip_by_index.get(scene.index) or clip_by_id.get(scene.scene_id)
+            if clip is not None:
+                _place(scene.sfx, max(0.0, clip.start_s), 0.0, scene.index, scene.scene_id)
+
+        for ev in (extra_sfx_events or []):
+            _place(
+                str(ev.get("sfx", "")),
+                float(ev.get("t_s", 0.0)),
+                float(ev.get("gain_db", 0.0)),
+                int(ev.get("scene_index", -1)),
+                str(ev.get("scene_id", "fx")),
             )
 
         peak = float(np.max(np.abs(buffer)))
@@ -758,6 +846,7 @@ class AudioMixer:
         narration_wav: Path,
         total_duration_s: float,
         project_dir: Path,
+        extra_sfx_events: list[dict[str, Any]] | None = None,
     ) -> AudioMixPlan:
         """Mix narration + ducked mood-matched music + frame-accurate SFX via FFmpeg."""
         audio_dir = project_dir / "audio"
@@ -769,7 +858,9 @@ class AudioMixer:
         mixed_wav = audio_dir / "master_mix.wav"
 
         dur = max(0.5, float(total_duration_s))
-        sfx_events = self._build_sfx_track(storyboard, voice_clips, sfx_paths, dur, sfx_track_wav)
+        sfx_events = self._build_sfx_track(
+            storyboard, voice_clips, sfx_paths, dur, sfx_track_wav, extra_sfx_events=extra_sfx_events
+        )
 
         fade_in_d = min(0.6, dur * 0.25)
         fade_out_d = min(1.2, dur * 0.35)

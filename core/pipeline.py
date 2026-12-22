@@ -418,6 +418,20 @@ class AutonomousPipeline:
                         total_duration_s=mix_plan.total_duration_s,
                         narration_wav=narration_wav,
                     )
+                    if hf_proj.sfx_events:
+                        mix_plan = self.audio_mixer.mix_master_audio(
+                            storyboard,
+                            voice_clips,
+                            narration_wav,
+                            total_audio_dur,
+                            pdir,
+                            extra_sfx_events=hf_proj.sfx_events,
+                        )
+                        manifest.audio_mix = mix_plan
+                        self.logger.info(
+                            "Audio dopamínico re-mezclado con %d SFX sincronizados al frame.",
+                            len(mix_plan.sfx_events),
+                        )
                 else:
                     hf_proj = build_hyperframes_project(
                         storyboard=storyboard,

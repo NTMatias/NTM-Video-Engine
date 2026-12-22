@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,7 @@ class HyperFramesProject:
     used_authentic_media_count: int
     scene_count: int
     theme_name: str
+    sfx_events: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _esc(text: str) -> str:

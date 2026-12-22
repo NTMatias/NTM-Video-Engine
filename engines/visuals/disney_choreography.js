@@ -351,15 +351,143 @@
     });
   }
 
+  /**
+   * 7b. Exact DOM-measured arc cursor — ALWAYS clicks dead-center on targetEl regardless of layout.
+   */
+  function arcCursorToEl(M, cursorEl, fromPt, targetEl, startFrame, durF, clickFrame, opts) {
+    opts = opts || {};
+    var cur = asList(cursorEl)[0];
+    var tgt = asList(targetEl)[0];
+    if (!cur || !tgt) return;
+
+    var host = cur.offsetParent || cur.parentElement || document.body;
+    var hostR = host.getBoundingClientRect();
+    var tgtR = tgt.getBoundingClientRect();
+    var tipX = opts.tipOffsetX != null ? opts.tipOffsetX : 12;
+    var tipY = opts.tipOffsetY != null ? opts.tipOffsetY : 8;
+    var toPt = {
+      x: Math.round((tgtR.left - hostR.left) + tgtR.width * (opts.anchorX != null ? opts.anchorX : 0.5) - tipX),
+      y: Math.round((tgtR.top - hostR.top) + tgtR.height * (opts.anchorY != null ? opts.anchorY : 0.5) - tipY),
+    };
+    var burstPt = {
+      x: Math.round((tgtR.left - hostR.left) + tgtR.width * (opts.anchorX != null ? opts.anchorX : 0.5)),
+      y: Math.round((tgtR.top - hostR.top) + tgtR.height * (opts.anchorY != null ? opts.anchorY : 0.5)),
+    };
+
+    var endMove = startFrame + durF;
+    var ctrlX = (fromPt.x + toPt.x) * 0.5 + (opts.arcOffsetX || -70);
+    var ctrlY = Math.min(fromPt.y, toPt.y) - (opts.arcLift || 85);
+    var easeFn = M.ease.softLand;
+
+    var xKeys = [];
+    var yKeys = [];
+    var steps = Math.max(8, Math.min(26, durF));
+    for (var i = 0; i <= steps; i++) {
+      var u = i / steps;
+      var e = easeFn(u);
+      var f = Math.round(startFrame + u * durF);
+      var px = quadBezier(fromPt.x, ctrlX, toPt.x, e);
+      var py = quadBezier(fromPt.y, ctrlY, toPt.y, e);
+      if (xKeys.length === 0 || xKeys[xKeys.length - 1][0] !== f) {
+        xKeys.push([f, +px.toFixed(1), 'cruise']);
+        yKeys.push([f, +py.toFixed(1), 'cruise']);
+      }
+    }
+    if (xKeys[xKeys.length - 1][0] < endMove) {
+      xKeys.push([endMove, toPt.x, 'cruise']);
+      yKeys.push([endMove, toPt.y, 'cruise']);
+    }
+
+    M.show(cur, startFrame, opts.hideAt);
+    M.kf(cur, 'x', xKeys);
+    M.kf(cur, 'y', yKeys);
+    M.kf(cur, 'scale', [
+      [startFrame, opts.fromScale != null ? opts.fromScale : 1.75, 'cruise'],
+      [endMove, 1.0, 'softLand'],
+    ]);
+
+    if (clickFrame != null) {
+      M.kf(cur, 'scale', [
+        [clickFrame - 2, 1.0, 'cruise'],
+        [clickFrame, 1.12, 'softInOut'],
+        [clickFrame + 3, 0.72, 'softInOut'],
+        [clickFrame + 8, 1.0, 'softLand'],
+      ]);
+      M.mark(clickFrame, 'click', opts.label || 'cursor_click');
+      if (opts.pressTarget !== false) {
+        squashPress(M, tgt, clickFrame + 1, {
+          scaleX: 1.07,
+          scaleY: 0.89,
+          yDip: 5,
+          label: opts.label || 'target_press',
+        });
+      }
+      if (opts.rippleEl) {
+        rippleBurst(M, opts.rippleEl, clickFrame + 1, burstPt.x, burstPt.y, opts.rippleSize || 130);
+      }
+      if (opts.rippleEl2) {
+        rippleBurst(M, opts.rippleEl2, clickFrame + 4, burstPt.x, burstPt.y, (opts.rippleSize || 130) * 1.45);
+      }
+      if (opts.burstEl) {
+        spawnClickBurst(M, opts.burstEl, clickFrame + 1, burstPt.x, burstPt.y);
+      }
+    }
+  }
+
+  /**
+   * 8b. Radial spark burst at exact click coordinates.
+   */
+  function spawnClickBurst(M, burstEl, frame, cx, cy) {
+    var b = asList(burstEl)[0];
+    if (!b) return;
+    b.style.left = cx + 'px';
+    b.style.top = cy + 'px';
+    var durF = 14;
+    M.show(b, frame, frame + durF + 1);
+    M.kf(b, 'scale', [
+      [frame, 0.3, 'cruise'],
+      [frame + durF, 1.55, 'whip'],
+    ]);
+    M.kf(b, 'opacity', [
+      [frame, 1.0, 'cruise'],
+      [frame + durF, 0.0, 'softLand'],
+    ]);
+  }
+
+  /**
+   * 10b. Cinematic micro-punch shake on heavy impacts/stamps/errors.
+   */
+  function cameraPunch(M, el, frame, strength) {
+    var items = asList(el);
+    if (!items.length) return;
+    var s = strength != null ? strength : 10;
+    M.kf(items, 'x', [
+      [frame, 0, 'cruise'],
+      [frame + 1, -s, 'cruise'],
+      [frame + 2, s, 'cruise'],
+      [frame + 3, -Math.round(s * 0.5), 'cruise'],
+      [frame + 5, 0, 'softLand'],
+    ]);
+    M.kf(items, 'y', [
+      [frame, 0, 'cruise'],
+      [frame + 1, Math.round(s * 0.6), 'cruise'],
+      [frame + 3, -Math.round(s * 0.3), 'cruise'],
+      [frame + 5, 0, 'softLand'],
+    ]);
+  }
+
   root.Disney = {
     squashLand: squashLand,
     squashPress: squashPress,
     anticipateLaunch: anticipateLaunch,
     overlapGroup: overlapGroup,
     arcCursor: arcCursor,
+    arcCursorToEl: arcCursorToEl,
     rippleBurst: rippleBurst,
+    spawnClickBurst: spawnClickBurst,
     oversizeArrival: oversizeArrival,
     livingDrift: livingDrift,
     drawStroke: drawStroke,
+    cameraPunch: cameraPunch,
   };
 })(typeof window !== 'undefined' ? window : this);

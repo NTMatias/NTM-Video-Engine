@@ -139,19 +139,33 @@ def _beat_windows(beats: list[ShowcaseBeat], voice_clips: list[VoiceClip], total
     return out
 
 
+def _spark_burst_html(bid: str, color: str) -> str:
+    rays = []
+    for i in range(6):
+        ang = i * 60
+        rays.append(
+            f'<div class="sf-ray" style="background:{color};transform:rotate({ang}deg) translateY(-38px);"></div>'
+        )
+    return f'<div id="{bid}" class="sf-burst" aria-hidden="true">{"".join(rays)}</div>'
+
+
 def _ambient_sparks_html(idx: int, accent: str, sec: str, is_light: bool = False) -> str:
-    """High-energy floating micro-elements so every frame feels alive & kinetic."""
+    """10 energetic floating micro-elements so every frame feels intensely alive."""
     pts = [
-        (6, 18, 18, accent, 14),
-        (91, 22, 16, sec, -16),
-        (10, 62, 14, "#111827" if is_light else "#FFFFFF", 22),
-        (89, 58, 20, accent, -12),
-        (18, 34, 12, sec, 18),
-        (84, 36, 14, accent, -20),
+        (5, 16, 18, accent, 14),
+        (92, 20, 18, sec, -16),
+        (9, 60, 16, "#111827" if is_light else "#FFFFFF", 22),
+        (90, 56, 20, accent, -12),
+        (16, 30, 14, sec, 18),
+        (85, 34, 15, accent, -20),
+        (12, 46, 12, accent, 8),
+        (88, 44, 13, sec, -10),
+        (24, 12, 12, sec, 24),
+        (76, 12, 12, accent, -24),
     ]
     return "\n".join(
         f'<div id="spk-{idx}-{k}" class="sf-spark" '
-        f'style="left:{px}%;top:{py}%;width:{sz}px;height:{sz}px;background:{col};opacity:{0.48 if is_light else 0.38};transform:rotate({rot}deg);" '
+        f'style="left:{px}%;top:{py}%;width:{sz}px;height:{sz}px;background:{col};opacity:{0.56 if is_light else 0.48};transform:rotate({rot}deg);" '
         f'aria-hidden="true"></div>'
         for k, (px, py, sz, col, rot) in enumerate(pts)
     )
@@ -159,8 +173,8 @@ def _ambient_sparks_html(idx: int, accent: str, sec: str, is_light: bool = False
 
 def _spark_drift_js(idx: int, f0: int, f1: int) -> list[str]:
     return [
-        f"D.livingDrift(M, '#spk-{idx}-{k}', {f0}, {f1}, {10 + (k % 3) * 6}, {16 + (k % 2) * 10}, {22 if k % 2 == 0 else -22}, {0.11 + (k % 3) * 0.025:.3f});"
-        for k in range(6)
+        f"D.livingDrift(M, '#spk-{idx}-{k}', {f0}, {f1}, {14 + (k % 3) * 8}, {20 + (k % 2) * 12}, {28 if k % 2 == 0 else -28}, {0.14 + (k % 3) * 0.03:.3f});"
+        for k in range(10)
     ]
 
 
@@ -185,7 +199,7 @@ def _build_beat_html_js(
     crops: dict[str, str],
     demo_frames: list[str],
     is_last: bool,
-) -> tuple[str, str]:
+) -> tuple[str, str, list[dict[str, object]]]:
     idx = beat.index
     f0 = int(round(start_s * fps))
     f1 = int(round(end_s * fps))
@@ -199,8 +213,14 @@ def _build_beat_html_js(
     sparks = _ambient_sparks_html(idx, accent, sec, beat.is_light_bg)
     js: list[str] = [f"M.show('#scene-{idx}', {f0}, {f1 if not is_last else 'Infinity'});"]
     js.extend(_spark_drift_js(idx, f0, f1))
+    sfx_ev: list[dict[str, object]] = []
+
+    def _sfx(name: str, frame: int, gain_db: float = -1.0) -> None:
+        sfx_ev.append({"sfx": name, "t_s": round(max(0.0, frame / float(fps)), 3), "gain_db": gain_db, "scene_index": idx, "scene_id": beat.scene_id})
+
     if idx > 0:
         js.append(f"M.mark({f0}, 'cut', 'beat_{idx}_{k}');")
+        _sfx("swipe", f0, -1.0)
 
     # ==================================================================
     # FORMAT A: pulso_editorial (SafeTune)
@@ -277,9 +297,9 @@ def _build_beat_html_js(
             f"D.squashLand(M, '#pe-mf-{idx}', {f0 + 4}, {{ dropY: 70, enterFrames: 8 }});",
             _sheen_js(f"#pe-msh-{idx}", f0 + 10, f1),
             f"D.oversizeArrival(M, '#pe-fr1-{idx}', {c1}, 1.28, {{ frames: 7, hideAt: {c2 - 2} }});",
-            f"D.arcCursor(M, '#pe-cur-{idx}', {{ x: 180, y: 540 }}, {{ x: 840, y: 270 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#pe-rip1-{idx}', rippleSize: 120 }});",
+            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 180, y: 540 }}, '#pe-fr1-{idx}', {f0 + 10}, 14, {c1}, {{ rippleEl: '#pe-rip1-{idx}', rippleSize: 120, pressTarget: false }});",
             f"D.oversizeArrival(M, '#pe-fr2-{idx}', {c2}, 1.28, {{ frames: 7 }});",
-            f"D.arcCursor(M, '#pe-cur-{idx}', {{ x: 840, y: 270 }}, {{ x: 390, y: 630 }}, {c1 + 10}, 14, {c2}, {{ rippleEl: '#pe-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#pe-cur-{idx}', {{ x: 760, y: 240 }}, '#pe-fr2-{idx}', {c1 + 10}, 14, {c2}, {{ rippleEl: '#pe-rip2-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
             f"D.overlapGroup(M, '#pe-pr-{idx} .pe-tag-pill', {f0 + 16}, 6, {{ fromY: 36 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
@@ -307,7 +327,7 @@ def _build_beat_html_js(
             f"M.kf('#pe-pf-{idx}', 'scale', [[{f0}, 0.98, 'cruise'], [{f1}, 1.05, 'cruise']]);",
             _sheen_js(f"#pe-psh-{idx}", f0 + 8, f1),
             f"D.oversizeArrival(M, '#pe-pfr-{idx}', {c1}, 1.25, {{ frames: 7 }});",
-            f"D.arcCursor(M, '#pe-pcur-{idx}', {{ x: 820, y: 180 }}, {{ x: 380, y: 450 }}, {f0 + 12}, 16, {c1}, {{ rippleEl: '#pe-prip-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#pe-pcur-{idx}', {{ x: 820, y: 180 }}, '#pe-pfr-{idx}', {f0 + 12}, 16, {c1}, {{ rippleEl: '#pe-prip-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
             f"D.overlapGroup(M, '#pe-tr-{idx} .pe-tag-pill', {f0 + 14}, 5, {{ fromY: 36 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
@@ -353,7 +373,7 @@ def _build_beat_html_js(
             f"D.oversizeArrival(M, '#pe-cq-{idx}', {f0}, 1.55, {{ frames: 8, ease: 'crashIn' }});",
             f"D.squashLand(M, '#pe-cpill-{idx}', {f0 + 6}, {{ dropY: 50, enterFrames: 8 }});",
             f"D.anticipateLaunch(M, '#pe-cn-{idx}', {f0 + 12}, 0, 34, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.86)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#pe-cpill-{idx}', hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#pe-ctacur-{idx}', {{ x: {int(w * 0.86)}, y: {int(h * 0.72)} }}, '#pe-cpill-{idx}', {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ hideAt: {f1} }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
 
@@ -468,9 +488,9 @@ def _build_beat_html_js(
             f"D.squashLand(M, '#dp-mf-{idx}', {f0 + 4}, {{ dropY: 60, enterFrames: 8 }});",
             _sheen_js(f"#dp-msh-{idx}", f0 + 8, f1),
             f"D.oversizeArrival(M, '#dp-fr1-{idx}', {c1}, 1.25, {{ frames: 7, hideAt: {c2 - 2} }});",
-            f"D.arcCursor(M, '#dp-cur-{idx}', {{ x: 800, y: 80 }}, {{ x: 240, y: 175 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#dp-rip1-{idx}', rippleSize: 110 }});",
+            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 800, y: 80 }}, '#dp-fr1-{idx}', {f0 + 10}, 14, {c1}, {{ rippleEl: '#dp-rip1-{idx}', rippleSize: 110, pressTarget: false }});",
             f"D.oversizeArrival(M, '#dp-fr2-{idx}', {c2}, 1.35, {{ frames: 7 }});",
-            f"D.arcCursor(M, '#dp-cur-{idx}', {{ x: 240, y: 175 }}, {{ x: 865, y: 105 }}, {c1 + 8}, 14, {c2}, {{ rippleEl: '#dp-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#dp-cur-{idx}', {{ x: 240, y: 175 }}, '#dp-fr2-{idx}', {c1 + 8}, 14, {c2}, {{ rippleEl: '#dp-rip2-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
             f"D.overlapGroup(M, '#dp-br2-{idx} .dp-badge', {f0 + 16}, 5, {{ fromY: 36 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
@@ -536,7 +556,7 @@ def _build_beat_html_js(
             f"D.oversizeArrival(M, '#dp-cq-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
             f"D.squashLand(M, '#dp-cb-{idx}', {f0 + 6}, {{ dropY: 48, enterFrames: 8 }});",
             f"D.anticipateLaunch(M, '#dp-cs-{idx}', {f0 + 12}, 0, 30, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#dp-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#dp-cb-{idx}', hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#dp-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, '#dp-cb-{idx}', {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ hideAt: {f1} }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
 
@@ -564,9 +584,13 @@ def _build_beat_html_js(
             f"D.oversizeArrival(M, '#ji-hh-{idx}', {f0}, 1.6, {{ frames: 8, ease: 'crashIn' }});",
             f"D.squashLand(M, '#ji-cc-{idx}', {f0 + 3}, {{ dropY: -65, enterFrames: 7 }});",
             f"D.oversizeArrival(M, '#ji-eb-{idx}', {f0 + 13}, 1.55, {{ frames: 6, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#wrap-{idx}', {f0 + 14}, 14);",
             f"M.kf('#ji-cc-{idx}', 'x', [[{f0 + 16}, 0, 'cruise'], [{f0 + 18}, -22, 'cruise'], [{f0 + 20}, 22, 'cruise'], [{f0 + 22}, -14, 'cruise'], [{f0 + 24}, 10, 'cruise'], [{f0 + 26}, 0, 'softLand']]);",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.4, 0.11);",
         ]
+        _sfx("slam", f0 + 1, 0.0)
+        _sfx("pop", f0 + 4, -2.0)
+        _sfx("slam", f0 + 14, 1.0)
 
     elif k == "app_full_hero_stamps":
         stamps = "".join(f'<div class="ji-stamp-chip" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:3])
@@ -590,12 +614,15 @@ def _build_beat_html_js(
             f"D.overlapGroup(M, '#ji-sr-{idx} .ji-stamp-chip', {f0 + 14}, 4, {{ fromY: 42, tiltDeg: 3.0 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
+        _sfx("slam", f0 + 1, -1.0)
+        _sfx("pop", f0 + 14, -2.0)
+        _sfx("pop", f0 + 18, -2.0)
+        _sfx("ding", f0 + 22, -1.0)
 
     elif k == "app_macro_click_stamp":
-        # EXACT Pillow crop of PRESET DE EXPORTACIÓN (100% readable, zero clipping!)
-        # Real coordinates inside crop_presets.png:
-        #   Discord <10 MB  -> left:50% top:12% width:48% height:21%  (center ~74%, 22%)
-        #   WhatsApp <25 MB -> left:2%  top:35% width:47% height:21%  (center ~25%, 46%)
+        # EXACT grid-measured Pillow crop of PRESET DE EXPORTACIÓN:
+        #   Discord <10 MB  -> left:50% top:12% width:45% height:18%
+        #   WhatsApp <25 MB -> left:4%  top:34% width:44% height:18%
         c1 = f0 + max(18, int(dur_f * 0.36))
         c2 = f0 + max(34, int(dur_f * 0.62))
         stamp_f = c2 + 8
@@ -605,10 +632,14 @@ def _build_beat_html_js(
           <div class="ji-mid-head" id="ji-mh-{idx}">{_esc(beat.headline)}</div>
           <div class="sf-crop-card ji-crop-card sf-sheen-host" id="ji-mf-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-crop-img" src="{crop_src}" alt="ClipCut Presets de Exportación" />
-            <div class="sf-focus-ring" id="ji-fr1-{idx}" style="left:50%;top:12%;width:48%;height:21%;border-color:{sec};"></div>
-            <div class="sf-focus-ring" id="ji-fr2-{idx}" style="left:2%;top:35%;width:47%;height:21%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="ji-fr1-{idx}" style="left:50%;top:12%;width:45%;height:18%;border-color:{sec};"></div>
+            <div class="sf-focus-ring" id="ji-fr2-{idx}" style="left:4%;top:34%;width:44%;height:18%;border-color:{accent};"></div>
             <div class="sf-ripple" id="ji-rip1-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-ripple" id="ji-rip1b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ji-br1-{idx}", sec)}
             <div class="sf-ripple" id="ji-rip2-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="ji-rip2b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ji-br2-{idx}", accent)}
             <div class="sf-sheen" id="ji-msh-{idx}" aria-hidden="true"></div>
             {_svg_cursor(f"ji-cur-{idx}", accent)}
           </div>
@@ -627,21 +658,28 @@ def _build_beat_html_js(
             f"D.squashLand(M, '#ji-mf-{idx}', {f0 + 3}, {{ dropY: 55, enterFrames: 7 }});",
             _sheen_js(f"#ji-msh-{idx}", f0 + 8, f1),
             f"D.oversizeArrival(M, '#ji-fr1-{idx}', {c1}, 1.32, {{ frames: 6, hideAt: {c2 - 2} }});",
-            f"D.arcCursor(M, '#ji-cur-{idx}', {{ x: 180, y: 520 }}, {{ x: 745, y: 150 }}, {f0 + 9}, 13, {c1}, {{ rippleEl: '#ji-rip1-{idx}', rippleSize: 120 }});",
+            f"D.arcCursorToEl(M, '#ji-cur-{idx}', {{ x: 180, y: 520 }}, '#ji-fr1-{idx}', {f0 + 9}, 13, {c1}, {{ rippleEl: '#ji-rip1-{idx}', rippleEl2: '#ji-rip1b-{idx}', burstEl: '#ji-br1-{idx}', rippleSize: 120, pressTarget: false }});",
             f"D.oversizeArrival(M, '#ji-fr2-{idx}', {c2}, 1.32, {{ frames: 6 }});",
-            f"D.arcCursor(M, '#ji-cur-{idx}', {{ x: 745, y: 150 }}, {{ x: 260, y: 310 }}, {c1 + 7}, 13, {c2}, {{ rippleEl: '#ji-rip2-{idx}', rippleSize: 120, hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#ji-cur-{idx}', {{ x: 700, y: 150 }}, '#ji-fr2-{idx}', {c1 + 7}, 13, {c2}, {{ rippleEl: '#ji-rip2-{idx}', rippleEl2: '#ji-rip2b-{idx}', burstEl: '#ji-br2-{idx}', rippleSize: 120, hideAt: {f1}, pressTarget: false }});",
             f"D.squashLand(M, '#ji-cbar-{idx}', {c1 + 2}, {{ dropY: 36, enterFrames: 7 }});",
             f"M.kf('#ji-cfill-{idx}', 'scaleX', [[{c1 + 4}, 0.08, 'cruise'], [{stamp_f}, 1.0, 'whip']]);",
             f"M.count('#ji-cval-{idx}', {{ from: 48, to: 9, at: {c1 + 4}, frames: {max(12, stamp_f - (c1 + 4))}, round: true, format: v => v + '.5 MB' }});",
             f"D.oversizeArrival(M, '#ji-st-{idx}', {stamp_f}, 2.2, {{ frames: 8, fromRotation: -12, ease: 'crashIn' }});",
+            f"D.cameraPunch(M, '#wrap-{idx}', {stamp_f + 2}, 12);",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("pop", f0 + 3, -2.0)
+        _sfx("click", c1, 1.5)
+        _sfx("ding", c1 + 2, -2.0)
+        _sfx("click", c2, 1.5)
+        _sfx("ding", c2 + 2, -2.0)
+        _sfx("slam", stamp_f + 1, 1.0)
+        _sfx("chime", stamp_f + 3, -1.0)
 
     elif k == "app_macro_reels_trick":
-        # EXACT Pillow crop of TRANSFORMACIÓN Y AUDIO PRO (100% readable!)
-        # Real buttons inside crop_transform.png:
-        #   9:16 -> left:43% top:16% width:16% height:10%  (center ~51%, 21%)
-        #   2x   -> left:57% top:26% width:14% height:10%  (center ~64%, 31%)
+        # EXACT grid-measured Pillow crop of TRANSFORMACIÓN Y AUDIO PRO:
+        #   9:16 -> left:35% top:10% width:10% height:8%
+        #   2x   -> left:51% top:20% width:8%  height:8%
         c1 = f0 + max(18, int(dur_f * 0.38))
         c2 = f0 + max(36, int(dur_f * 0.68))
         chips = "".join(f'<div class="ji-trick-pill" data-ui="1">{_esc(b)}</div>' for b in beat.badges[:2])
@@ -651,10 +689,14 @@ def _build_beat_html_js(
           <div class="ji-mid-head" id="ji-rh-{idx}">{_esc(beat.headline)}</div>
           <div class="sf-crop-card ji-crop-card sf-sheen-host" id="ji-rf-{idx}" data-ui="captured" style="width:{app_w}px;">
             <img class="sf-crop-img" src="{crop_src}" alt="ClipCut Transformación y Audio Pro" />
-            <div class="sf-focus-ring" id="ji-rfr1-{idx}" style="left:41%;top:15%;width:18%;height:11%;border-color:{accent};"></div>
-            <div class="sf-focus-ring" id="ji-rfr2-{idx}" style="left:55%;top:25%;width:15%;height:11%;border-color:{sec};"></div>
+            <div class="sf-focus-ring" id="ji-rfr1-{idx}" style="left:34.5%;top:9.5%;width:11%;height:9%;border-color:{accent};"></div>
+            <div class="sf-focus-ring" id="ji-rfr2-{idx}" style="left:50.5%;top:19.5%;width:9%;height:9%;border-color:{sec};"></div>
             <div class="sf-ripple" id="ji-rrip1-{idx}" style="border-color:{accent};"></div>
+            <div class="sf-ripple" id="ji-rrip1b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ji-rbr1-{idx}", accent)}
             <div class="sf-ripple" id="ji-rrip2-{idx}" style="border-color:{sec};"></div>
+            <div class="sf-ripple" id="ji-rrip2b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ji-rbr2-{idx}", sec)}
             <div class="sf-sheen" id="ji-rsh-{idx}" aria-hidden="true"></div>
             {_svg_cursor(f"ji-rcur-{idx}", accent)}
           </div>
@@ -666,12 +708,19 @@ def _build_beat_html_js(
             f"D.squashLand(M, '#ji-rf-{idx}', {f0 + 3}, {{ dropY: -50, enterFrames: 8 }});",
             _sheen_js(f"#ji-rsh-{idx}", f0 + 8, f1),
             f"D.oversizeArrival(M, '#ji-rfr1-{idx}', {c1}, 1.35, {{ frames: 6, hideAt: {c2 - 2} }});",
-            f"D.arcCursor(M, '#ji-rcur-{idx}', {{ x: 180, y: 500 }}, {{ x: 515, y: 150 }}, {f0 + 10}, 14, {c1}, {{ rippleEl: '#ji-rrip1-{idx}', rippleSize: 115 }});",
+            f"D.arcCursorToEl(M, '#ji-rcur-{idx}', {{ x: 180, y: 500 }}, '#ji-rfr1-{idx}', {f0 + 10}, 14, {c1}, {{ rippleEl: '#ji-rrip1-{idx}', rippleEl2: '#ji-rrip1b-{idx}', burstEl: '#ji-rbr1-{idx}', rippleSize: 110, pressTarget: false }});",
             f"D.oversizeArrival(M, '#ji-rfr2-{idx}', {c2}, 1.35, {{ frames: 6 }});",
-            f"D.arcCursor(M, '#ji-rcur-{idx}', {{ x: 515, y: 150 }}, {{ x: 640, y: 225 }}, {c1 + 8}, 12, {c2}, {{ rippleEl: '#ji-rrip2-{idx}', rippleSize: 115, hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#ji-rcur-{idx}', {{ x: 400, y: 110 }}, '#ji-rfr2-{idx}', {c1 + 8}, 12, {c2}, {{ rippleEl: '#ji-rrip2-{idx}', rippleEl2: '#ji-rrip2b-{idx}', burstEl: '#ji-rbr2-{idx}', rippleSize: 110, hideAt: {f1}, pressTarget: false }});",
             f"D.overlapGroup(M, '#ji-tr-{idx} .ji-trick-pill', {f0 + 14}, 6, {{ fromY: 36, tiltDeg: 2.2 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.10);",
         ]
+        _sfx("pop", f0 + 3, -2.0)
+        _sfx("click", c1, 1.5)
+        _sfx("ding", c1 + 2, -2.0)
+        _sfx("click", c2, 1.5)
+        _sfx("ding", c2 + 2, -2.0)
+        _sfx("pop", f0 + 15, -2.5)
+        _sfx("pop", f0 + 21, -2.5)
 
     elif k == "ojo_honest_caveat":
         items = "".join(
@@ -691,6 +740,10 @@ def _build_beat_html_js(
             f"D.overlapGroup(M, '#ji-oc-{idx} .ji-ojo-item', {f0 + 10}, 6, {{ fromX: -60, fromY: 0 }});",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
         ]
+        _sfx("slam", f0 + 1, -1.0)
+        _sfx("pop", f0 + 10, -2.0)
+        _sfx("pop", f0 + 16, -2.0)
+        _sfx("pop", f0 + 22, -2.0)
 
     else:  # joya_cta
         click_f = max(f0 + 14, f1 - 22)
@@ -703,6 +756,9 @@ def _build_beat_html_js(
             <span>{_esc(beat.badges[0] if beat.badges else plan.github_url)}</span>
           </div>
           <div class="ji-cta-sub" id="ji-cs-{idx}">{_esc(beat.subtext)}</div>
+          <div class="sf-ripple" id="ji-crip-{idx}" style="border-color:{sec};"></div>
+          <div class="sf-ripple" id="ji-crip2-{idx}" style="border-color:#FFFFFF;"></div>
+          {_spark_burst_html(f"ji-cbr-{idx}", sec)}
           {_svg_cursor(f"ji-cc-{idx}", accent)}
         </div>
         """
@@ -710,16 +766,21 @@ def _build_beat_html_js(
             f"D.oversizeArrival(M, '#ji-cq-{idx}', {f0}, 1.56, {{ frames: 8, ease: 'crashIn' }});",
             f"D.squashLand(M, '#ji-cp-{idx}', {f0 + 6}, {{ dropY: 48, enterFrames: 8 }});",
             f"D.anticipateLaunch(M, '#ji-cs-{idx}', {f0 + 12}, 0, 32, {{ mode: 'enter', launchFrames: 8 }});",
-            f"D.arcCursor(M, '#ji-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, {{ x: {int(w * 0.52)}, y: {int(h * 0.50)} }}, {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ targetEl: '#ji-cp-{idx}', hideAt: {f1} }});",
+            f"D.arcCursorToEl(M, '#ji-cc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, '#ji-cp-{idx}', {max(f0 + 8, click_f - 16)}, 15, {click_f}, {{ rippleEl: '#ji-crip-{idx}', rippleEl2: '#ji-crip2-{idx}', burstEl: '#ji-cbr-{idx}', rippleSize: 160, hideAt: {f1} }});",
+            f"D.cameraPunch(M, '#wrap-{idx}', {click_f + 2}, 9);",
             f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.11);",
         ]
+        _sfx("slam", f0 + 1, -1.0)
+        _sfx("pop", f0 + 7, -1.5)
+        _sfx("click", click_f, 2.0)
+        _sfx("chime", click_f + 2, 0.0)
 
     scene_html = (
         f'<section class="clip scene {"scene-light" if beat.is_light_bg else "scene-dark"}" '
         f'id="scene-{idx}" data-start="{start_s:.3f}" data-duration="{(end_s - start_s):.3f}">\n'
         f'{html_body}\n</section>\n'
     )
-    return scene_html, "\n".join(js)
+    return scene_html, "\n".join(js), sfx_ev
 
 
 def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
@@ -759,6 +820,8 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .sf-stage {{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:70px 30px {int(h * 0.24)}px 30px; gap:26px; }}
     .sf-app-img, .sf-crop-img, .demo-seq-img {{ display:block; width:100%; height:auto; border-radius:18px; }}
     .sf-spark {{ position:absolute; border-radius:5px; pointer-events:none; z-index:1; }}
+    .sf-burst {{ position:absolute; width:0; height:0; pointer-events:none; z-index:38; }}
+    .sf-ray {{ position:absolute; left:-5px; top:-14px; width:10px; height:28px; border-radius:999px; }}
     .sf-sheen-host {{ position:relative; overflow:hidden; }}
     .sf-sheen {{ position:absolute; top:-40%; left:0; width:260px; height:180%; background:linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%); pointer-events:none; z-index:15; transform:skewX(-18deg); }}
     .sf-crop-card {{ position:relative; border-radius:26px; border:4.5px solid #38BDF8; background:#0F1117; overflow:hidden; box-shadow:0 28px 64px rgba(0,0,0,0.45); z-index:5; }}
@@ -907,6 +970,7 @@ def build_studio_format_project(
 
     sections_html: list[str] = []
     scripts_js: list[str] = []
+    all_sfx_events: list[dict[str, object]] = []
     light_ranges: list[list[float]] = []
     used_real_count = 0
 
@@ -916,7 +980,7 @@ def build_studio_format_project(
             light_ranges.append([round(s_start, 3), round(s_end, 3)])
         if (beat.use_real_app and primary_shot) or (beat.use_demo_frames and demo_frames):
             used_real_count += 1
-        sec_html, sec_js = _build_beat_html_js(
+        sec_html, sec_js, sec_sfx = _build_beat_html_js(
             beat=beat,
             plan=plan,
             start_s=s_start,
@@ -931,6 +995,7 @@ def build_studio_format_project(
         )
         sections_html.append(sec_html)
         scripts_js.append(sec_js)
+        all_sfx_events.extend(sec_sfx)
 
     total_dur_r = round(float(total_duration_s), 3)
     css = _format_css(plan.format_style, w, h, plan.accent_hex, plan.secondary_hex)
@@ -1040,4 +1105,5 @@ def build_studio_format_project(
         used_authentic_media_count=used_real_count,
         scene_count=len(sections_html),
         theme_name=plan.format_style,
+        sfx_events=all_sfx_events,
     )
