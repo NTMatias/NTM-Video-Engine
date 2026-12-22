@@ -108,13 +108,33 @@ class IdeaHistory:
     def used_slugs(self, recent_limit: int = 20) -> list[str]:
         return [item["slug"] for item in self.load()[-recent_limit:] if "slug" in item]
 
-    def record(self, slug: str, app_key: str, title: str) -> None:
+    def used_themes(self, recent_limit: int = 6) -> list[str]:
+        return [item["theme"] for item in self.load()[-recent_limit:] if item.get("theme")]
+
+    def used_archetypes(self, recent_limit: int = 6) -> list[str]:
+        return [item["archetype"] for item in self.load()[-recent_limit:] if item.get("archetype")]
+
+    def used_voices(self, recent_limit: int = 4) -> list[str]:
+        return [item["voice"] for item in self.load()[-recent_limit:] if item.get("voice")]
+
+    def record(
+        self,
+        slug: str,
+        app_key: str,
+        title: str,
+        theme: str = "",
+        archetype: str = "",
+        voice: str = "",
+    ) -> None:
         items = self.load()
         items.append(
             {
                 "slug": slug,
                 "app_key": app_key,
                 "title": title,
+                "theme": theme,
+                "archetype": archetype,
+                "voice": voice,
                 "used_at": datetime.now(timezone.utc).isoformat(),
             }
         )

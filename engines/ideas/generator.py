@@ -94,3 +94,25 @@ def generate_and_select_idea(
         logger.info("Idea registrada en historial: %s (%s, %.2f)", selected.slug, selected.app_key, selected.total_score)
 
     return selected, candidates
+
+
+def update_last_history_style(
+    cfg: EngineConfig,
+    *,
+    slug: str,
+    theme: str,
+    archetype: str,
+    voice: str,
+) -> None:
+    """Annotate the latest IdeaHistory record for `slug` with chosen visual/voice/archetype."""
+    import json
+
+    history = IdeaHistory(cfg.cache_dir)
+    items = history.load()
+    for item in reversed(items):
+        if item.get("slug") == slug and not item.get("theme"):
+            item["theme"] = theme
+            item["archetype"] = archetype
+            item["voice"] = voice
+            history.path.write_text(json.dumps(items[-100:], ensure_ascii=False, indent=2), encoding="utf-8")
+            return

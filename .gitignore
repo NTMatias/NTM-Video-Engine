@@ -14,12 +14,14 @@ __pycache__/
 config/secrets.env
 *.env
 
-# Downloaded voice / ML weights
+# Downloaded voice / ML weights & generated media
 assets/voices/*.onnx
 assets/voices/*.onnx.json
 assets/voices/*.bin
 assets/audio/*.wav
 assets/audio/sfx/*.wav
+assets/demos/*/*.mp4
+assets/screenshots/*/*.png
 
 # OS
 Thumbs.db

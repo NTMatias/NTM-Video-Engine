@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from core.cache import IdeaHistory
 from core.config import EngineConfig
 from core.models import (
     IdeaCandidate,
@@ -13,6 +14,15 @@ from core.models import (
     VisualType,
 )
 from core.truth_base import FORBIDDEN_EXAGGERATIONS, AppTruth, find_forbidden_claims
+from engines.ideas.generator import update_last_history_style
+from providers.local_provider import (
+    VISUAL_THEMES,
+    apply_dynamic_prosody,
+    select_archetype,
+    select_music_mood,
+    select_visual_theme,
+    select_voice_persona,
+)
 from providers.manager import ProviderManager
 
 logger = logging.getLogger("ntm_engine.scripts.generator")
@@ -20,26 +30,27 @@ logger = logging.getLogger("ntm_engine.scripts.generator")
 WORDS_PER_SECOND_ES = 2.6
 
 STORYBOARD_SCHEMA_HINT = """{
-  "title": "Título corto y honesto",
+  "title": "Título natural estilo storytelling (sin tono comercial)",
   "description": "Descripción breve con enlace a GitHub",
   "hashtags": ["#Tag1", "#Tag2"],
-  "music_mood": "minimal_tech",
+  "music_mood": "minimal_tech | upbeat_synth | clean_lofi",
   "scenes": [
     {
       "index": 0,
       "scene_id": "s1_hook",
-      "narration": "Frase natural en español latino (8 a 18 palabras).",
+      "narration": "Frase orgánica en español latino con ¡...! ¿...? (NO menciones el nombre de la app en la escena 0).",
       "estimated_duration_s": 4.2,
       "on_screen_title": "Título corto (2 a 5 palabras)",
       "on_screen_bullets": ["Punto conciso"],
       "terminal_lines": [],
       "metric_value": "",
       "metric_label": "",
-      "visual_type": "hook_kinetic | terminal_demo | feature_grid | comparison_split | metric_highlight | app_showcase | cta_card",
+      "visual_type": "hook_kinetic | terminal_demo | app_demo_video | step_cascade | waveform_callout | frame_crop_demo | feature_grid | comparison_split | metric_highlight | app_showcase | cta_card",
       "animation": "pop_in",
-      "transition": "fade | slideleft | smoothup | wipeleft | dissolve",
+      "transition": "fade | slideleft | slideright | slideup | wipeleft | wiperight | circlecrop | dissolve",
       "sfx": "none | whoosh | pop | riser | chime",
-      "music_energy": 0.75
+      "music_energy": 0.75,
+      "callout_tag": ""
     }
   ]
 }"""
@@ -56,6 +67,7 @@ def _collect_storyboard_text(sb: Storyboard) -> str:
                 " ".join(s.terminal_lines),
                 s.metric_value,
                 s.metric_label,
+                s.callout_tag,
             ]
         )
     return "\n".join(parts)
@@ -63,7 +75,7 @@ def _collect_storyboard_text(sb: Storyboard) -> str:
 
 def _normalize_durations(scenes: list[SceneSpec], video_format: VideoFormat) -> None:
     min_s = 2.2 if video_format == VideoFormat.VERTICAL else 2.6
-    max_s = 8.0 if video_format == VideoFormat.VERTICAL else 12.0
+    max_s = 8.5 if video_format == VideoFormat.VERTICAL else 12.0
     for idx, scene in enumerate(scenes):
         scene.index = idx
         words = len(scene.narration.split())
@@ -82,6 +94,8 @@ def _repair_consecutive_visuals(scenes: list[SceneSpec]) -> None:
         "comparison_split",
         "metric_highlight",
         "terminal_demo",
+        "step_cascade",
+        "waveform_callout",
     ]
     for i in range(1, len(scenes)):
         if scenes[i].visual_type == scenes[i - 1].visual_type:
@@ -101,10 +115,11 @@ def _build_prompts(
 ) -> tuple[str, str]:
     scene_range = "6 a 7" if video_format == VideoFormat.VERTICAL else "7 a 9"
     system_prompt = (
-        "Eres guionista técnico para videos cortos en español latino (YouTube Shorts, Reels, TikTok). "
-        "Solo puedes afirmar hechos verificados que aparezcan en el brief. "
-        "Está estrictamente prohibido exagerar rendimiento o prometer milagros. "
-        "Responde siempre en JSON válido sin texto extra."
+        "Eres guionista técnico en español latino para videos cortos orgánicos (YouTube Shorts, Reels, TikTok). "
+        "PROHIBIDO sonar a anuncio comercial. Abre con una frustración real cotidiana, dato curioso o mito de Windows "
+        "SIN mencionar el nombre de la app en el hook inicial. Presenta la app gratis en Rust de forma orgánica a mitad del video "
+        "y menciona GitHub con naturalidad al cierre. Usa ¡...!, ¿...?, comas y puntos para pausas naturales en TTS. "
+        "Solo afirma hechos verificados en el brief. Responde siempre en JSON válido sin texto extra."
     )
 
     facts_block = "\n".join(f"- {f.statement}" for f in brief.facts[:12])
@@ -127,12 +142,13 @@ def _build_prompts(
         f"Formato: {video_format.value} ({video_format.width}x{video_format.height})\n"
         f"Cantidad de escenas obligatoria: {scene_range} escenas.\n"
         "Reglas estrictas:\n"
-        "1. Cada narración debe ser natural y hablada (8 a 18 palabras).\n"
-        "2. No repitas el mismo visual_type en escenas consecutivas.\n"
-        "3. on_screen_title corto (2 a 5 palabras).\n"
-        "4. Usa terminal_lines reales cuando visual_type sea terminal_demo.\n"
-        "5. Usa metric_value y metric_label cuando visual_type sea metric_highlight.\n"
-        f"6. PROHIBIDO usar cualquiera de estas frases: {forbidden_block}\n\n"
+        "1. NO menciones el nombre de la app (SafeTune/StreamLite/ClipCut) en la escena 0.\n"
+        "2. Presenta la app de forma natural a mitad del video y menciona GitHub al cierre.\n"
+        "3. Cada narración debe sonar hablada en español latino (10 a 22 palabras, con ¡...! ¿...?, comas y puntos).\n"
+        "4. No repitas el mismo visual_type en escenas consecutivas.\n"
+        "5. on_screen_title corto (2 a 5 palabras).\n"
+        "6. music_mood válido: minimal_tech, upbeat_synth o clean_lofi.\n"
+        f"7. PROHIBIDO usar cualquiera de estas frases: {forbidden_block}\n\n"
         f"Hechos verificados:\n{facts_block}\n\n"
         f"Snippets reales:\n{snippets_block}\n\n"
         f"Límites y disclaimers:\n{limits_block}\n"
@@ -147,11 +163,15 @@ def _validate_remote_storyboard(
     truth_base: dict[str, AppTruth],
     video_format: VideoFormat,
     provider_name: str,
+    *,
+    visual_theme: str,
+    voice_persona: str,
+    archetype: str,
+    default_music_mood: str,
 ) -> Storyboard | None:
     try:
         app = truth_base.get(idea.app_key)
-        accent = app.accent_hex if app else "#10B981"
-        secondary = app.secondary_hex if app else "#22C55E"
+        accent, secondary = VISUAL_THEMES.get(visual_theme, (app.accent_hex if app else "#10B981", app.secondary_hex if app else "#22C55E"))
         cta_url = app.github_url if app else "https://github.com/NTMatias"
 
         raw_scenes = raw.get("scenes")
@@ -195,13 +215,24 @@ def _validate_remote_storyboard(
                 "secondary_color": secondary,
                 "app_key": idea.app_key,
                 "source_refs": list(brief.primary_sources[:3]),
+                "callout_tag": str(item.get("callout_tag") or ""),
             }
             scenes.append(SceneSpec.model_validate(scene_payload))
 
         if _has_consecutive_visual_duplicates(scenes):
             _repair_consecutive_visuals(scenes)
 
+        # Reject remote hook that spoils the app name in scene 0
+        hook_low = scenes[0].narration.lower()
+        if any(name in hook_low for name in ("safetune", "streamlite", "clipcut")):
+            logger.warning("Proveedor %s mencionó el nombre de la app en el hook; usando local.", provider_name)
+            return None
+
+        apply_dynamic_prosody(scenes)
         _normalize_durations(scenes, video_format)
+
+        raw_mood = str(raw.get("music_mood") or "").strip().lower()
+        music_mood = raw_mood if raw_mood in {"minimal_tech", "upbeat_synth", "clean_lofi"} else default_music_mood
 
         sb = Storyboard(
             idea_id=idea.id,
@@ -211,7 +242,10 @@ def _validate_remote_storyboard(
             app_key=idea.app_key,
             format=video_format,
             provider_used=provider_name,
-            music_mood=str(raw.get("music_mood") or "minimal_tech"),
+            music_mood=music_mood,
+            visual_theme=visual_theme,
+            voice_persona=voice_persona,
+            narrative_archetype=archetype,
             scenes=scenes,
             cta_url=cta_url,
         )
@@ -237,9 +271,21 @@ def generate_storyboard(
     truth_base: dict[str, AppTruth],
     video_format: VideoFormat = VideoFormat.VERTICAL,
     provider_manager: ProviderManager | None = None,
+    *,
+    theme_override: str | None = None,
+    voice_override: str | None = None,
 ) -> Storyboard:
-    """Generate a validated, exaggeration-free Storyboard via Gemini -> Ollama -> Local."""
+    """Generate a validated, organic, exaggeration-free Storyboard with smart auto-rotation."""
     manager = provider_manager or ProviderManager(cfg)
+    history = IdeaHistory(cfg.cache_dir)
+    used_themes = history.used_themes()
+    used_voices = history.used_voices()
+    used_archetypes = history.used_archetypes()
+
+    chosen_theme = select_visual_theme(idea.app_key, used_themes=used_themes, theme_override=theme_override)
+    chosen_voice = select_voice_persona(idea.app_key, used_voices=used_voices, voice_override=voice_override)
+    chosen_archetype = select_archetype(idea.app_key, used_archetypes=used_archetypes)
+    chosen_mood = select_music_mood(idea.app_key, chosen_theme)
 
     system_prompt, prompt = _build_prompts(idea, brief, truth_base, video_format)
     raw_json, provider_name = manager.generate_json(
@@ -256,24 +302,47 @@ def generate_storyboard(
             truth_base=truth_base,
             video_format=video_format,
             provider_name=provider_name,
+            visual_theme=chosen_theme,
+            voice_persona=chosen_voice,
+            archetype=chosen_archetype,
+            default_music_mood=chosen_mood,
         )
         if remote_sb is not None:
+            update_last_history_style(
+                cfg,
+                slug=idea.slug,
+                theme=remote_sb.visual_theme,
+                archetype=remote_sb.narrative_archetype,
+                voice=remote_sb.voice_persona,
+            )
             return remote_sb
 
-    # Deterministic grounded fallback
     sb = manager.local.generate_storyboard(
         idea=idea,
         brief=brief,
         truth_base=truth_base,
         video_format=video_format,
+        theme_override=theme_override,
+        voice_override=voice_override,
+        used_themes=used_themes,
+        used_voices=used_voices,
+        used_archetypes=used_archetypes,
     )
     _normalize_durations(sb.scenes, video_format)
 
     if _has_consecutive_visual_duplicates(sb.scenes):
         _repair_consecutive_visuals(sb.scenes)
+        apply_dynamic_prosody(sb.scenes)
 
     violations = find_forbidden_claims(_collect_storyboard_text(sb))
     if violations:
         raise ValueError(f"Storyboard local contiene frases prohibidas: {violations}")
 
+    update_last_history_style(
+        cfg,
+        slug=idea.slug,
+        theme=sb.visual_theme,
+        archetype=sb.narrative_archetype,
+        voice=sb.voice_persona,
+    )
     return sb

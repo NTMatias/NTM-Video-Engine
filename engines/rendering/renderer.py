@@ -9,7 +9,27 @@ from core.models import TransitionType, VisualAsset
 
 logger = logging.getLogger("ntm_engine.rendering")
 
-VALID_XFADE_TRANSITIONS = {"fade", "slideleft", "smoothup", "wipeleft", "dissolve"}
+VALID_XFADE_TRANSITIONS = {
+    "fade",
+    "slideleft",
+    "slideright",
+    "slideup",
+    "wipeleft",
+    "wiperight",
+    "circlecrop",
+    "dissolve",
+}
+
+TRANSITION_ALIASES = {
+    "smoothup": "slideup",
+}
+
+
+def resolve_xfade_transition(raw_transition: str | None) -> str:
+    """Normalize transition name to a verified FFmpeg xfade transition."""
+    t = (raw_transition or "fade").strip().lower()
+    t = TRANSITION_ALIASES.get(t, t)
+    return t if t in VALID_XFADE_TRANSITIONS else "fade"
 
 
 def probe_media_duration(path: str | Path) -> float:
@@ -126,7 +146,7 @@ def _build_filter_complex(
         composed_dur = clip_durs[0]
         for i in range(1, n):
             raw_t = transitions[i - 1] if (i - 1) < len(transitions) else "fade"
-            trans = raw_t if raw_t in VALID_XFADE_TRANSITIONS else "fade"
+            trans = resolve_xfade_transition(raw_t)
             t_dur = min(
                 max(0.05, transition_duration_s),
                 max(0.05, composed_dur * 0.38),

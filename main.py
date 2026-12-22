@@ -55,11 +55,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="Lista los proyectos guardados en projects/.",
     )
     parser.add_argument(
+        "--theme",
+        choices=[
+            "auto",
+            "cyber_emerald",
+            "studio_crimson",
+            "electric_cobalt",
+            "sunset_amber",
+            "arctic_minimal",
+            "neon_violet",
+        ],
+        default="auto",
+        help="Tema visual y fondo animado o 'auto' para rotación inteligente.",
+    )
+    parser.add_argument(
+        "--voice",
+        choices=["auto", "jorge", "gonzalo", "dalia", "tomas"],
+        default="auto",
+        help="Voz neural latina de edge-tts o 'auto' para rotación inteligente.",
+    )
+    parser.add_argument(
         "--no-history",
         action="store_true",
         help="No registra la idea seleccionada en el historial de deduplicación.",
     )
     return parser
+
+
+_VOICE_ALIASES = {
+    "jorge": "es-MX-JorgeNeural",
+    "gonzalo": "es-CO-GonzaloNeural",
+    "dalia": "es-MX-DaliaNeural",
+    "tomas": "es-AR-TomasNeural",
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{p.project_id} | {p.status:9s} | {p.format.value:10s} | {title}")
         return 0
 
+    theme_override = None if args.theme == "auto" else args.theme
+    voice_override = None if args.voice == "auto" else _VOICE_ALIASES.get(args.voice, args.voice)
+
     pipeline = AutonomousPipeline(cfg)
     manifest = pipeline.run(
         requested_app=args.app,
@@ -93,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         resume_project_id=args.resume_id,
         force_refresh_trends=args.refresh_trends,
         record_history=not args.no_history,
+        theme_override=theme_override,
+        voice_override=voice_override,
     )
 
     summary = {
@@ -101,6 +134,10 @@ def main(argv: list[str] | None = None) -> int:
         "title": manifest.selected_idea.title if manifest.selected_idea else "",
         "app_key": manifest.selected_idea.app_key if manifest.selected_idea else "",
         "provider_used": manifest.storyboard.provider_used if manifest.storyboard else "",
+        "visual_theme": manifest.storyboard.visual_theme if manifest.storyboard else "",
+        "voice_persona": manifest.storyboard.voice_persona if manifest.storyboard else "",
+        "music_mood": manifest.storyboard.music_mood if manifest.storyboard else "",
+        "narrative_archetype": manifest.storyboard.narrative_archetype if manifest.storyboard else "",
         "encoder_used": manifest.encoder_used,
         "output_mp4": manifest.output_mp4,
         "metadata_path": manifest.metadata_path,

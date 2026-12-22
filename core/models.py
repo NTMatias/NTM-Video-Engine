@@ -48,10 +48,24 @@ VisualType = Literal[
     "comparison_split",
     "metric_highlight",
     "app_showcase",
+    "app_demo_video",
+    "step_cascade",
+    "waveform_callout",
+    "frame_crop_demo",
     "cta_card",
 ]
 
-TransitionType = Literal["fade", "slideleft", "smoothup", "wipeleft", "dissolve"]
+TransitionType = Literal[
+    "fade",
+    "slideleft",
+    "slideright",
+    "slideup",
+    "wipeleft",
+    "wiperight",
+    "circlecrop",
+    "dissolve",
+    "smoothup",
+]
 SfxType = Literal["none", "whoosh", "pop", "riser", "chime"]
 
 
@@ -145,6 +159,9 @@ class SceneSpec(BaseModel):
     secondary_color: str = "#22C55E"
     app_key: str = "safetune"
     source_refs: list[str] = Field(default_factory=list)
+    voice_pitch: str = "+4Hz"
+    voice_rate: str = "+6%"
+    callout_tag: str = ""
 
 
 class Storyboard(BaseModel):
@@ -156,6 +173,9 @@ class Storyboard(BaseModel):
     format: VideoFormat
     provider_used: str = "local"
     music_mood: str = "minimal_tech"
+    visual_theme: str = "cyber_emerald"
+    voice_persona: str = "es-MX-JorgeNeural"
+    narrative_archetype: str = "mystery_discovery"
     scenes: list[SceneSpec] = Field(min_length=3)
     cta_url: str = ""
     created_at: str = Field(default_factory=utc_now_iso)
@@ -172,8 +192,9 @@ class VoiceClip(BaseModel):
     duration_s: float
     start_s: float = 0.0
     end_s: float = 0.0
-    engine_used: str = "piper"
+    engine_used: str = "edge_tts"
     cached: bool = False
+    word_timings: list[dict[str, float | str]] = Field(default_factory=list)
 
 
 class VisualAsset(BaseModel):

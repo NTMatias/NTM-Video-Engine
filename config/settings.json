@@ -1,6 +1,6 @@
 {
   "engine_name": "NTM Autonomous Video Engine",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "default_format": "vertical",
   "fps": 30,
   "transition_duration_s": 0.35,
@@ -10,23 +10,26 @@
     "safetune": {
       "name": "SafeTune",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\safetune",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\safetune\\target\\release\\safetune.exe",
       "github_url": "https://github.com/NTMatias/safetune",
       "accent_hex": "#10B981",
-      "secondary_hex": "#22C55E"
+      "secondary_hex": "#A3E635"
     },
     "streamlite": {
       "name": "StreamLite",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\streamlite",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\streamlite\\target\\release\\streamlite.exe",
       "github_url": "https://github.com/NTMatias/streamlite",
-      "accent_hex": "#FAFAFA",
-      "secondary_hex": "#EF4444"
+      "accent_hex": "#FF3355",
+      "secondary_hex": "#FFB020"
     },
     "clipcut": {
       "name": "ClipCut",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\clipcut",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\clipcut\\target\\release\\clipcut.exe",
       "github_url": "https://github.com/NTMatias/clipcut",
-      "accent_hex": "#E4E4E7",
-      "secondary_hex": "#22C55E"
+      "accent_hex": "#38BDF8",
+      "secondary_hex": "#F472B6"
     }
   },
   "providers": {
@@ -43,18 +46,40 @@
     "timeout_s": 6
   },
   "voice": {
-    "preferred_engine": "piper",
+    "preferred_engine": "edge_tts",
+    "default_persona": "es-MX-JorgeNeural",
+    "personas": [
+      "es-MX-JorgeNeural",
+      "es-CO-GonzaloNeural",
+      "es-MX-DaliaNeural",
+      "es-AR-TomasNeural"
+    ],
+    "default_rate": "+6%",
+    "default_pitch": "+4Hz",
     "piper_model": "assets/voices/es_MX-ald-medium.onnx",
     "length_scale": 0.94,
     "sample_rate": 48000,
     "inter_scene_pause_s": 0.16
   },
   "audio": {
-    "music_volume_db": -16.0,
-    "sfx_volume_db": -10.0,
+    "music_volume_db": -15.5,
+    "sfx_volume_db": -9.5,
     "loudnorm_i": -14.0,
     "loudnorm_tp": -1.5,
     "loudnorm_lra": 11.0
+  },
+  "visuals": {
+    "capture_real_apps": true,
+    "demo_duration_s": 5.0,
+    "demo_fps": 15,
+    "themes": [
+      "cyber_emerald",
+      "studio_crimson",
+      "electric_cobalt",
+      "sunset_amber",
+      "arctic_minimal",
+      "neon_violet"
+    ]
   },
   "render": {
     "prefer_hardware_encoder": true,

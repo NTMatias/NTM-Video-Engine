@@ -4,6 +4,7 @@ requests>=2.31
 Pillow>=10.0
 numpy>=1.26
 scipy>=1.11
+edge-tts>=7.0
 piper-tts>=1.2
 pytest>=8.0
 # Optional AI provider (only used when GEMINI_API_KEY is configured)

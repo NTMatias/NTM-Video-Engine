@@ -61,6 +61,10 @@ class EngineConfig:
         return self.assets_dir / "screenshots"
 
     @property
+    def demos_dir(self) -> Path:
+        return self.assets_dir / "demos"
+
+    @property
     def piper_model_path(self) -> Path:
         rel = self.raw.get("voice", {}).get("piper_model", "assets/voices/es_MX-ald-medium.onnx")
         p = Path(rel)

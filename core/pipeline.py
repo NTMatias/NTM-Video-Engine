@@ -26,13 +26,14 @@ from core.models import (
 )
 from core.truth_base import load_truth_base
 from engines.audio.mixer import AudioMixer
-from engines.ideas.generator import generate_and_select_idea
+from engines.ideas.generator import generate_and_select_idea, update_last_history_style
 from engines.quality_control.validator import validate_video
 from engines.rendering.renderer import probe_best_h264_encoder, render_final_video
 from engines.research.trends import fetch_trends
 from engines.research.verifier import build_research_brief
 from engines.scripts.generator import generate_storyboard
 from engines.subtitles.generator import generate_subtitles
+from engines.visuals.app_capture import ensure_app_media
 from engines.visuals.motion import render_storyboard_visuals
 from engines.voice.tts import VoiceEngine
 from providers.manager import ProviderManager
@@ -108,6 +109,10 @@ def _write_metadata(manifest: ProjectManifest, cfg: EngineConfig) -> Path:
         "format": manifest.format.value,
         "resolution": f"{manifest.format.width}x{manifest.format.height}",
         "provider_used": sb.provider_used,
+        "visual_theme": sb.visual_theme,
+        "voice_persona": sb.voice_persona,
+        "music_mood": sb.music_mood,
+        "narrative_archetype": sb.narrative_archetype,
         "encoder_used": manifest.encoder_used,
         "duration_s": manifest.qc_report.duration_s if manifest.qc_report else None,
         "file_size_bytes": manifest.qc_report.file_size_bytes if manifest.qc_report else None,
@@ -138,6 +143,8 @@ class AutonomousPipeline:
         resume_project_id: str | None = None,
         force_refresh_trends: bool = False,
         record_history: bool = True,
+        theme_override: str | None = None,
+        voice_override: str | None = None,
     ) -> ProjectManifest:
         if resume_project_id:
             project_dir = self.cfg.projects_dir / resume_project_id
@@ -234,18 +241,44 @@ class AutonomousPipeline:
                     self.truth_base,
                     video_format=video_format,
                     provider_manager=self.provider_manager,
+                    theme_override=theme_override,
+                    voice_override=voice_override,
                 )
                 manifest.storyboard = sb
                 (pdir / "storyboard.json").write_text(sb.model_dump_json(indent=2), encoding="utf-8")
+                if record_history:
+                    update_last_history_style(
+                        self.cfg,
+                        slug=idea.slug,
+                        theme=sb.visual_theme,
+                        archetype=sb.narrative_archetype,
+                        voice=sb.voice_persona,
+                    )
                 _mark_done(manifest, "storyboard", time.perf_counter() - t0)
                 self.logger.info(
-                    "Storyboard listo: '%s' | %d escenas | provider=%s",
+                    "Storyboard listo: '%s' | %d escenas | theme=%s | voice=%s | music=%s | arch=%s",
                     sb.title,
                     len(sb.scenes),
-                    sb.provider_used,
+                    sb.visual_theme,
+                    sb.voice_persona,
+                    sb.music_mood,
+                    sb.narrative_archetype,
                 )
 
             storyboard: Storyboard = manifest.storyboard
+
+            # 4b. Authentic App Media (Screenshots + Live Demo Video)
+            if self.cfg.raw.get("visuals", {}).get("capture_real_apps", True):
+                t0 = time.perf_counter()
+                shots, demos = ensure_app_media(self.cfg, storyboard.app_key, force=False)
+                self.truth_base = load_truth_base(self.cfg)
+                self.logger.info(
+                    "Media real lista para '%s': %d capturas PNG, %d demos MP4 (%.2fs)",
+                    storyboard.app_key,
+                    len(shots),
+                    len(demos),
+                    time.perf_counter() - t0,
+                )
 
             # 5. Voice Synthesis
             narration_wav = pdir / "audio" / "narration_master.wav"

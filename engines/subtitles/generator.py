@@ -15,13 +15,21 @@ _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _ASS_TAG_RE = re.compile(r"\{[^}]*\}")
 _ASS_TIME_RE = re.compile(r"^(\d+):(\d{2}):(\d{2})\.(\d{2})$")
 _VOWEL_GROUP_RE = re.compile(r"[aeiouáéíóúüAEIOUÁÉÍÓÚÜ]+")
+_NORM_TOKEN_RE = re.compile(r"[^\wáéíóúüñ]", re.UNICODE)
 
 FONT_NAME = "Segoe UI"
 MARGIN_LR = 70
 OUTLINE_PX = 5
 SHADOW_PX = 2
+LIGHT_OUTLINE_PX = 6
+LIGHT_SHADOW_PX = 2
 FALLBACK_ACCENT_HEX = "#22C55E"
 ALT_FALLBACK_ACCENT_HEX = "#38BDF8"
+LIGHT_FALLBACK_ACCENT_HEX = "#0284C7"
+LIGHT_TEXT_HEX = "#0F172A"
+LIGHT_TEXT_ASS = "&H002A170F"  # #0F172A in ASS &H00BBGGRR
+DARK_TEXT_ASS = "&H00FFFFFF"   # #FFFFFF in ASS &H00BBGGRR
+POP_IN_TAG = r"{\t(0,75,\fscx108\fscy108)\t(75,160,\fscx100\fscy100)}"
 
 
 def _parse_hex_rgb(hex_color: str) -> tuple[int, int, int] | None:
@@ -32,21 +40,46 @@ def _parse_hex_rgb(hex_color: str) -> tuple[int, int, int] | None:
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
+def _relative_luminance(rgb: tuple[int, int, int]) -> float:
+    r, g, b = [c / 255.0 for c in rgb]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
 def _is_too_white(rgb: tuple[int, int, int]) -> bool:
     r, g, b = [c / 255.0 for c in rgb]
-    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    luminance = _relative_luminance(rgb)
     _, sat, _ = colorsys.rgb_to_hsv(r, g, b)
     return luminance > 0.78 and sat < 0.28
 
 
-def hex_to_ass_bgr(hex_color: str, fallback_hex: str = FALLBACK_ACCENT_HEX) -> str:
-    """Convert #RRGGBB to ASS &H00BBGGRR, enforcing contrast against white text."""
+def _darken_for_light_bg(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Ensure accent color stays vibrant and high-contrast over light backgrounds."""
+    if _relative_luminance(rgb) <= 0.48:
+        return rgb
+    r, g, b = [c / 255.0 for c in rgb]
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    s = min(1.0, max(0.55, s))
+    v = min(0.72, v * 0.72)
+    nr, ng, nb = colorsys.hsv_to_rgb(h, s, v)
+    return int(round(nr * 255)), int(round(ng * 255)), int(round(nb * 255))
+
+
+def hex_to_ass_bgr(
+    hex_color: str,
+    fallback_hex: str = FALLBACK_ACCENT_HEX,
+    *,
+    light_theme: bool = False,
+) -> str:
+    """Convert #RRGGBB to ASS &H00BBGGRR, enforcing contrast for dark or light theme."""
     rgb = _parse_hex_rgb(hex_color)
-    if rgb is None or _is_too_white(rgb):
-        fb_rgb = _parse_hex_rgb(fallback_hex)
-        if fb_rgb is None or _is_too_white(fb_rgb):
+    if rgb is None or (not light_theme and _is_too_white(rgb)):
+        fb = LIGHT_FALLBACK_ACCENT_HEX if light_theme else fallback_hex
+        fb_rgb = _parse_hex_rgb(fb)
+        if fb_rgb is None or (not light_theme and _is_too_white(fb_rgb)):
             fb_rgb = _parse_hex_rgb(ALT_FALLBACK_ACCENT_HEX) or (56, 189, 248)
         rgb = fb_rgb
+    if light_theme:
+        rgb = _darken_for_light_bg(rgb)
     r, g, b = rgb
     return f"&H00{b:02X}{g:02X}{r:02X}"
 
@@ -95,25 +128,21 @@ def _split_words_into_chunks(
         if remaining <= max_words and _fits(words[idx:]):
             chunks.append(words[idx:])
             break
-        # Prefer natural punctuation breaks inside [min_words, max_words] that fit safe width.
         best_end = min(n, idx + target)
         for k in range(idx + min_words, min(n, idx + max_words) + 1):
             if words[k - 1].endswith((".", "!", "?", ";", ":", ",")) and _fits(words[idx:k]):
                 best_end = k
                 break
-        # Avoid leaving a trailing short orphan chunk when it fits.
         if 0 < (n - best_end) < min_words:
             if (best_end - idx) > min_words:
                 best_end -= 1
             elif remaining <= max_words and _fits(words[idx:]):
                 best_end = n
-        # Shrink chunk until it fits inside the safe pixel width (down to 1 word).
         while best_end - idx > 1 and not _fits(words[idx:best_end]):
             best_end -= 1
         chunks.append(words[idx:best_end])
         idx = best_end
 
-    # Rebalance last chunk if shorter than min_words and previous can lend a word within bounds.
     if len(chunks) >= 2 and len(chunks[-1]) < min_words and len(chunks[-2]) > min_words:
         cand_last = [chunks[-2][-1], *chunks[-1]]
         if _fits(cand_last):
@@ -134,6 +163,123 @@ def _estimate_word_weight(word: str) -> float:
     elif word.endswith(","):
         pause_bonus = 0.35
     return max(0.6, syllables * 0.85 + char_factor + pause_bonus)
+
+
+def _norm_token(word: str) -> str:
+    return _NORM_TOKEN_RE.sub("", word.lower()).strip()
+
+
+def _align_word_timings(
+    display_words: list[str],
+    clip: VoiceClip,
+    scene_start_cs: int,
+    scene_end_cs: int,
+) -> list[tuple[int, int]] | None:
+    """Align real edge-tts global word_timings (seconds) to narration display words.
+
+    Returns a list of (start_cs, end_cs) matching len(display_words), or None if unavailable.
+    """
+    raw = clip.word_timings
+    if not raw or not display_words:
+        return None
+
+    parsed: list[tuple[str, float, float]] = []
+    for item in raw:
+        txt = str(item.get("text", "")).strip()
+        try:
+            s = float(item.get("start_s", 0.0))
+            e = float(item.get("end_s", s + 0.04))
+        except (TypeError, ValueError):
+            continue
+        if txt and e > s:
+            parsed.append((txt, s, e))
+    if not parsed:
+        return None
+
+    # Safety guard: if caller accidentally supplied clip-relative timings, offset by clip.start_s
+    if clip.start_s > 0.15:
+        min_s = min(p[1] for p in parsed)
+        max_e = max(p[2] for p in parsed)
+        if max_e <= clip.duration_s + 0.1 and min_s < clip.start_s - 0.1:
+            parsed = [(t, s + clip.start_s, e + clip.start_s) for t, s, e in parsed]
+
+    n_disp = len(display_words)
+    n_tok = len(parsed)
+
+    matched: list[tuple[float, float] | None] = [None] * n_disp
+    if n_disp == n_tok:
+        for i in range(n_disp):
+            matched[i] = (parsed[i][1], parsed[i][2])
+    else:
+        ti = 0
+        for wi, dw in enumerate(display_words):
+            norm_dw = _norm_token(dw)
+            if not norm_dw:
+                continue
+            found_idx: int | None = None
+            max_look = min(n_tok, ti + 5)
+            for k in range(ti, max_look):
+                nt = _norm_token(parsed[k][0])
+                if not nt:
+                    continue
+                if nt == norm_dw or norm_dw.startswith(nt) or nt.startswith(norm_dw):
+                    found_idx = k
+                    break
+            if found_idx is not None:
+                s_val = parsed[found_idx][1]
+                e_val = parsed[found_idx][2]
+                # Merge consecutive split sub-tokens belonging to the same display word (e.g. "0.13" or hyphenated)
+                ti = found_idx + 1
+                while ti < n_tok and _norm_token(parsed[ti][0]) and len(norm_dw) > len(_norm_token(parsed[found_idx][0])):
+                    combined = "".join(_norm_token(parsed[m][0]) for m in range(found_idx, ti + 1))
+                    if norm_dw.startswith(combined):
+                        e_val = parsed[ti][2]
+                        ti += 1
+                    else:
+                        break
+                matched[wi] = (s_val, e_val)
+
+    # Interpolate any unmatched words smoothly between matched neighbors
+    scene_s = scene_start_cs / 100.0
+    scene_e = scene_end_cs / 100.0
+    if all(m is None for m in matched):
+        return None
+
+    filled: list[tuple[float, float]] = [(0.0, 0.0)] * n_disp
+    i = 0
+    while i < n_disp:
+        if matched[i] is not None:
+            s_val, e_val = matched[i]  # type: ignore[misc]
+            filled[i] = (s_val, e_val)
+            i += 1
+            continue
+        j = i
+        while j < n_disp and matched[j] is None:
+            j += 1
+        left_s = filled[i - 1][1] if i > 0 else scene_s
+        right_e = matched[j][0] if j < n_disp and matched[j] is not None else scene_e  # type: ignore[index]
+        if right_e <= left_s:
+            right_e = left_s + 0.08 * (j - i)
+        span = right_e - left_s
+        step = span / float(j - i)
+        for k in range(i, j):
+            filled[k] = (left_s + (k - i) * step, left_s + (k - i + 1) * step)
+        i = j
+
+    # Convert to monotonically increasing non-overlapping centiseconds bounded by scene
+    out: list[tuple[int, int]] = []
+    cursor_cs = scene_start_cs
+    for idx, (s_val, e_val) in enumerate(filled):
+        s_cs = max(cursor_cs, int(round(s_val * 100.0)))
+        e_cs = max(s_cs + 1, int(round(e_val * 100.0)))
+        # Leave room for remaining words if nearing scene end
+        rem = n_disp - idx - 1
+        max_end = max(s_cs + 1, scene_end_cs - rem)
+        if e_cs > max_end and scene_end_cs - cursor_cs > rem:
+            e_cs = max_end
+        out.append((s_cs, e_cs))
+        cursor_cs = e_cs
+    return out
 
 
 def _format_ass_time_cs(centiseconds: int) -> str:
@@ -169,7 +315,6 @@ def _allocate_centiseconds(weights: list[float], total_cs: int) -> list[int]:
     floored = [max(1, int(x)) for x in raw]
     diff = total_cs - sum(floored)
 
-    # Adjust by fractional remainder so exact total matches with no drift.
     order = sorted(range(count), key=lambda i: raw[i] - int(raw[i]), reverse=(diff > 0))
     step = 1 if diff > 0 else -1
     idx = 0
@@ -184,11 +329,33 @@ def _allocate_centiseconds(weights: list[float], total_cs: int) -> list[int]:
     return floored
 
 
-def _build_ass_header(width: int, height: int, font_size: int, margin_v: int) -> str:
+def _build_ass_header(
+    width: int,
+    height: int,
+    font_size: int,
+    margin_v: int,
+    *,
+    light_theme: bool = False,
+) -> str:
+    if light_theme:
+        primary_col = LIGHT_TEXT_ASS       # #0F172A deep slate
+        secondary_col = "&H00C78402"       # #0284C7 cobalt accent
+        outline_col = "&H00FFFFFF"         # crisp white halo
+        back_col = "&H380F172A"            # subtle dark soft shadow
+        outline_px = LIGHT_OUTLINE_PX
+        shadow_px = LIGHT_SHADOW_PX
+    else:
+        primary_col = DARK_TEXT_ASS        # #FFFFFF
+        secondary_col = "&H005EC522"       # #22C55E
+        outline_col = "&H00121212"         # crisp dark outline
+        back_col = "&H96000000"
+        outline_px = OUTLINE_PX
+        shadow_px = SHADOW_PX
+
     return "\n".join(
         [
             "[Script Info]",
-            "; Generated by NTM Autonomous Video Engine",
+            "; Generated by NTM Autonomous Video Engine v2.0",
             "ScriptType: v4.00+",
             f"PlayResX: {width}",
             f"PlayResY: {height}",
@@ -204,8 +371,8 @@ def _build_ass_header(width: int, height: int, font_size: int, margin_v: int) ->
                 "Alignment, MarginL, MarginR, MarginV, Encoding"
             ),
             (
-                f"Style: Default,{FONT_NAME},{font_size},&H00FFFFFF,&H0022C55E,"
-                f"&H00121212,&H96000000,-1,0,0,0,100,100,0,0,1,{OUTLINE_PX},{SHADOW_PX},"
+                f"Style: Default,{FONT_NAME},{font_size},{primary_col},{secondary_col},"
+                f"{outline_col},{back_col},-1,0,0,0,100,100,0,0,1,{outline_px},{shadow_px},"
                 f"2,{MARGIN_LR},{MARGIN_LR},{margin_v},1"
             ),
             "",
@@ -221,7 +388,12 @@ def generate_subtitles(
     project_dir: Path,
     total_duration_s: float | None = None,
 ) -> SubtitleTrack:
-    """Generate word-highlighted ASS and chunk-level SRT synced to real VoiceClip times."""
+    """Generate pop-in word-highlighted ASS and chunk-level SRT synced to VoiceClip times.
+
+    Uses exact millisecond word_timings from edge-tts when present, falling back to
+    syllable-weighted estimation for offline TTS engines (Piper/Kokoro/SAPI).
+    Adapts contrast automatically for light mode (`arctic_minimal`).
+    """
     subs_dir = project_dir / "subtitles"
     subs_dir.mkdir(parents=True, exist_ok=True)
     ass_path = subs_dir / "subtitles.ass"
@@ -233,11 +405,15 @@ def generate_subtitles(
     font_size = _font_size_for_format(fmt)
     min_words, max_words = _chunk_bounds_for_format(fmt)
     margin_v = fmt.margin_v
+    is_light = storyboard.visual_theme == "arctic_minimal"
+    base_text_ass = LIGHT_TEXT_ASS if is_light else DARK_TEXT_ASS
 
     clip_by_index = {c.scene_index: c for c in voice_clips}
     clip_by_id = {c.scene_id: c for c in voice_clips}
 
-    ass_lines: list[str] = [_build_ass_header(width, height, font_size, margin_v)]
+    ass_lines: list[str] = [
+        _build_ass_header(width, height, font_size, margin_v, light_theme=is_light)
+    ]
     srt_blocks: list[str] = []
     srt_counter = 1
     chunk_count = 0
@@ -256,10 +432,10 @@ def generate_subtitles(
         end_cs = max(start_cs + len(words), int(round(clip.end_s * 100.0)))
         scene_total_cs = end_cs - start_cs
 
-        # Choose vibrant accessible highlight color in ASS BGR order.
         accent_ass = hex_to_ass_bgr(
             scene.accent_color,
-            fallback_hex=FALLBACK_ACCENT_HEX,
+            fallback_hex=LIGHT_FALLBACK_ACCENT_HEX if is_light else FALLBACK_ACCENT_HEX,
+            light_theme=is_light,
         )
 
         safe_width_px = max(100.0, (width - 2 * MARGIN_LR) * 0.96)
@@ -270,54 +446,108 @@ def generate_subtitles(
             font_size=font_size,
             max_width_px=safe_width_px,
         )
-        chunk_weights = [sum(_estimate_word_weight(w) for w in ch) for ch in chunks]
-        chunk_durs_cs = _allocate_centiseconds(chunk_weights, scene_total_cs)
 
-        cursor_cs = start_cs
-        for chunk, ch_dur_cs in zip(chunks, chunk_durs_cs):
-            if ch_dur_cs <= 0:
-                continue
-            chunk_count += 1
-            ch_start_cs = cursor_cs
-            ch_end_cs = cursor_cs + ch_dur_cs
-            cursor_cs = ch_end_cs
+        # Prefer exact edge-tts WordBoundary timestamps; fall back to syllable estimation
+        aligned_timings = _align_word_timings(words, clip, start_cs, end_cs)
 
-            # SRT cue for the whole rhythmic chunk
-            plain_chunk = " ".join(chunk)
-            srt_blocks.append(
-                f"{srt_counter}\n"
-                f"{_format_srt_time(ch_start_cs / 100.0)} --> {_format_srt_time(ch_end_cs / 100.0)}\n"
-                f"{plain_chunk}\n"
-            )
-            srt_counter += 1
-
-            # ASS word-level active highlight events within this chunk
-            word_weights = [_estimate_word_weight(w) for w in chunk]
-            word_durs_cs = _allocate_centiseconds(word_weights, ch_dur_cs)
-            w_cursor_cs = ch_start_cs
-
-            for active_idx, w_dur_cs in enumerate(word_durs_cs):
-                if w_dur_cs <= 0:
+        word_offset = 0
+        if aligned_timings is not None:
+            for chunk in chunks:
+                ch_len = len(chunk)
+                ch_timings = aligned_timings[word_offset : word_offset + ch_len]
+                word_offset += ch_len
+                if not ch_timings:
                     continue
-                ev_start_cs = w_cursor_cs
-                ev_end_cs = w_cursor_cs + w_dur_cs
-                w_cursor_cs = ev_end_cs
 
-                rendered_words: list[str] = []
-                for j, raw_w in enumerate(chunk):
-                    safe_w = _escape_ass_text(raw_w)
-                    if j == active_idx:
-                        rendered_words.append(f"{{\\c{accent_ass}&}}{safe_w}{{\\c&H00FFFFFF&}}")
-                    else:
-                        rendered_words.append(safe_w)
-
-                text = " ".join(rendered_words)
-                ass_lines.append(
-                    f"Dialogue: 0,{_format_ass_time_cs(ev_start_cs)},{_format_ass_time_cs(ev_end_cs)},"
-                    f"Default,,0,0,0,,{text}"
+                chunk_count += 1
+                ch_start_cs = ch_timings[0][0]
+                ch_end_cs = ch_timings[-1][1]
+                srt_blocks.append(
+                    f"{srt_counter}\n"
+                    f"{_format_srt_time(ch_start_cs / 100.0)} --> {_format_srt_time(ch_end_cs / 100.0)}\n"
+                    f"{' '.join(chunk)}\n"
                 )
+                srt_counter += 1
 
-        last_end_cs = max(last_end_cs, cursor_cs)
+                for active_idx, (w_start_cs, w_end_cs) in enumerate(ch_timings):
+                    ev_start_cs = max(last_end_cs, w_start_cs)
+                    # Smoothly bridge short natural inter-word gaps within the same chunk (no flicker)
+                    if active_idx + 1 < ch_len:
+                        next_start_cs = ch_timings[active_idx + 1][0]
+                        gap_cs = next_start_cs - w_end_cs
+                        if 0 < gap_cs <= 35:
+                            ev_end_cs = next_start_cs
+                        elif gap_cs > 35:
+                            ev_end_cs = min(next_start_cs, w_end_cs + 12)
+                        else:
+                            ev_end_cs = max(ev_start_cs + 1, min(w_end_cs, next_start_cs))
+                    else:
+                        ev_end_cs = max(ev_start_cs + 1, w_end_cs)
+
+                    if ev_end_cs <= ev_start_cs:
+                        ev_end_cs = ev_start_cs + 1
+
+                    rendered_words: list[str] = []
+                    for j, raw_w in enumerate(chunk):
+                        safe_w = _escape_ass_text(raw_w)
+                        if j == active_idx:
+                            rendered_words.append(f"{{\\c{accent_ass}&}}{safe_w}{{\\c{base_text_ass}&}}")
+                        else:
+                            rendered_words.append(safe_w)
+
+                    prefix = POP_IN_TAG if active_idx == 0 else ""
+                    text = prefix + " ".join(rendered_words)
+                    ass_lines.append(
+                        f"Dialogue: 0,{_format_ass_time_cs(ev_start_cs)},{_format_ass_time_cs(ev_end_cs)},"
+                        f"Default,,0,0,0,,{text}"
+                    )
+                    last_end_cs = max(last_end_cs, ev_end_cs)
+        else:
+            chunk_weights = [sum(_estimate_word_weight(w) for w in ch) for ch in chunks]
+            chunk_durs_cs = _allocate_centiseconds(chunk_weights, scene_total_cs)
+            cursor_cs = start_cs
+
+            for chunk, ch_dur_cs in zip(chunks, chunk_durs_cs):
+                if ch_dur_cs <= 0:
+                    continue
+                chunk_count += 1
+                ch_start_cs = cursor_cs
+                ch_end_cs = cursor_cs + ch_dur_cs
+                cursor_cs = ch_end_cs
+
+                srt_blocks.append(
+                    f"{srt_counter}\n"
+                    f"{_format_srt_time(ch_start_cs / 100.0)} --> {_format_srt_time(ch_end_cs / 100.0)}\n"
+                    f"{' '.join(chunk)}\n"
+                )
+                srt_counter += 1
+
+                word_weights = [_estimate_word_weight(w) for w in chunk]
+                word_durs_cs = _allocate_centiseconds(word_weights, ch_dur_cs)
+                w_cursor_cs = ch_start_cs
+
+                for active_idx, w_dur_cs in enumerate(word_durs_cs):
+                    if w_dur_cs <= 0:
+                        continue
+                    ev_start_cs = w_cursor_cs
+                    ev_end_cs = w_cursor_cs + w_dur_cs
+                    w_cursor_cs = ev_end_cs
+
+                    rendered_words = []
+                    for j, raw_w in enumerate(chunk):
+                        safe_w = _escape_ass_text(raw_w)
+                        if j == active_idx:
+                            rendered_words.append(f"{{\\c{accent_ass}&}}{safe_w}{{\\c{base_text_ass}&}}")
+                        else:
+                            rendered_words.append(safe_w)
+
+                    prefix = POP_IN_TAG if active_idx == 0 else ""
+                    text = prefix + " ".join(rendered_words)
+                    ass_lines.append(
+                        f"Dialogue: 0,{_format_ass_time_cs(ev_start_cs)},{_format_ass_time_cs(ev_end_cs)},"
+                        f"Default,,0,0,0,,{text}"
+                    )
+                last_end_cs = max(last_end_cs, cursor_cs)
 
     ass_path.write_text("\n".join(ass_lines) + "\n", encoding="utf-8")
     srt_path.write_text("\n".join(srt_blocks), encoding="utf-8")
@@ -341,6 +571,11 @@ def _parse_ass_time_to_cs(ts: str) -> int | None:
     return ((h * 60 + mn) * 60 + s) * 100 + cs
 
 
+def _strip_ass_tags(text: str) -> str:
+    """Strip ASS override tags including nested animation blocks like {\\t(0,75,\\fscx108)}."""
+    return _ASS_TAG_RE.sub("", text)
+
+
 def _measure_text_px(text: str, font_size: int) -> float:
     if ImageFont is not None:
         for candidate in (
@@ -355,7 +590,6 @@ def _measure_text_px(text: str, font_size: int) -> float:
                     return float(bbox[2] - bbox[0])
                 except Exception:
                     continue
-    # Conservative fallback estimate if TTF font cannot be opened
     return len(text) * font_size * 0.56
 
 
@@ -417,13 +651,16 @@ def validate_ass_bounds(ass_path: Path, width: int, height: int) -> tuple[bool, 
             prev_end_cs = end_cs if prev_end_cs is None else max(prev_end_cs, end_cs)
 
             safe_width = max(100, width - margin_l - margin_r)
-            stripped = _ASS_TAG_RE.sub("", parts[9])
+            stripped = _strip_ass_tags(parts[9])
             for visual_line in stripped.replace("\\n", "\n").replace("\\N", "\n").split("\n"):
-                px_w = _measure_text_px(visual_line.strip(), font_size)
+                clean_line = visual_line.strip()
+                if not clean_line:
+                    continue
+                px_w = _measure_text_px(clean_line, font_size)
                 if px_w > safe_width:
                     issues.append(
                         f"Line {line_no}: line exceeds safe width ({px_w:.0f}px > {safe_width}px): "
-                        f"'{visual_line.strip()}'"
+                        f"'{clean_line}'"
                     )
 
     if play_res_x != width:

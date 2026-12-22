@@ -13,6 +13,7 @@ from core.config import EngineConfig
 from core.models import AudioMixPlan, Storyboard, VoiceClip
 
 SAMPLE_RATE = 48000
+VALID_MUSIC_MOODS = ("minimal_tech", "upbeat_synth", "clean_lofi")
 
 
 def _write_stereo_pcm16(path: Path, stereo: np.ndarray, sample_rate: int = SAMPLE_RATE) -> None:
@@ -91,22 +92,21 @@ def _highpass(sig: np.ndarray, cutoff_hz: float, order: int = 2, sr: int = SAMPL
 
 
 def generate_minimal_tech_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
-    """Generate a seamless 40s stereo ambient minimal dark-tech loop at 96 BPM.
+    """Seamless 40s stereo ambient minimal dark-tech loop at 96 BPM.
 
     Progression: Am7 - Fmaj7 - Cmaj7 - G6 (4 bars each = 16 bars = 40.0 s exact).
     """
     bpm = 96.0
-    beat_s = 60.0 / bpm          # 0.625 s
-    bar_s = 4.0 * beat_s         # 2.500 s
+    beat_s = 60.0 / bpm
+    bar_s = 4.0 * beat_s
     bars_per_chord = 4
     chords = [
-        # (bass_midi, pad_midis, arp_midis)
         (45, [57, 60, 64, 67], [69, 72, 76, 79, 76, 72]),  # Am7
         (41, [53, 57, 60, 64], [65, 69, 72, 76, 72, 69]),  # Fmaj7
         (48, [55, 60, 64, 71], [67, 72, 76, 79, 76, 72]),  # Cmaj7
         (43, [55, 59, 62, 64], [67, 71, 74, 76, 74, 71]),  # G6
     ]
-    total_s = len(chords) * bars_per_chord * bar_s  # 40.0 s exact
+    total_s = len(chords) * bars_per_chord * bar_s
     n_samples = int(round(total_s * sr))
 
     pad = np.zeros((n_samples, 2), dtype=np.float64)
@@ -117,22 +117,16 @@ def generate_minimal_tech_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
     chord_len_samples = int(round(bars_per_chord * bar_s * sr))
     t_chord = np.arange(chord_len_samples, dtype=np.float64) / sr
 
-    # Smooth crossfade-friendly envelope per chord segment
-    fade_s = 0.85
-    fade_n = int(round(fade_s * sr))
+    fade_n = int(round(0.85 * sr))
     env = np.ones(chord_len_samples, dtype=np.float64)
     env[:fade_n] = 0.5 * (1.0 - np.cos(np.pi * np.linspace(0.0, 1.0, fade_n)))
     env[-fade_n:] = 0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, fade_n)))
-
-    # Subtle rhythmic swell on pad (quarter-bar breath)
     swell = 0.88 + 0.12 * np.sin(2.0 * np.pi * t_chord / (bar_s * 2.0) - np.pi / 2.0)
 
-    # Overlap chords slightly for seamless transitions (wrap around at loop boundary).
     for c_idx, (bass_midi, pad_midis, arp_midis) in enumerate(chords):
-        start_s = c_idx * bars_per_chord * bar_s
-        start_i = int(round(start_s * sr))
+        start_i = int(round(c_idx * bars_per_chord * bar_s * sr))
+        end_i = start_i + chord_len_samples
 
-        # Warm detuned ambient pad (sine + soft 2nd harmonic)
         chord_l = np.zeros(chord_len_samples, dtype=np.float64)
         chord_r = np.zeros(chord_len_samples, dtype=np.float64)
         for v_idx, midi in enumerate(pad_midis):
@@ -143,52 +137,37 @@ def generate_minimal_tech_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
             phase = v_idx * 0.7
             w_l = np.sin(2.0 * np.pi * f_l * t_chord + phase) + 0.18 * np.sin(2.0 * np.pi * f_l * 2.0 * t_chord + phase)
             w_r = np.sin(2.0 * np.pi * f_r * t_chord + phase) + 0.18 * np.sin(2.0 * np.pi * f_r * 2.0 * t_chord + phase)
-            # Slow stereo drift
             pan = 0.35 + 0.30 * (v_idx / max(1, len(pad_midis) - 1))
             chord_l += w_l * (1.0 - 0.35 * pan)
             chord_r += w_r * (0.65 + 0.35 * pan)
 
-        chord_seg = np.column_stack([chord_l, chord_r]) * (0.055 * (env * swell)[:, None])
-        end_i = start_i + chord_len_samples
-        pad[start_i:end_i] += chord_seg
+        pad[start_i:end_i] += np.column_stack([chord_l, chord_r]) * (0.055 * (env * swell)[:, None])
 
-        # Warm sub bass (fundamental + gentle octave)
         b_freq = _midi_to_hz(bass_midi)
-        b_wave = np.sin(2.0 * np.pi * b_freq * t_chord) + 0.14 * np.sin(2.0 * np.pi * b_freq * 2.0 * t_chord)
-        b_seg = b_wave * env * 0.14
+        b_seg = (np.sin(2.0 * np.pi * b_freq * t_chord) + 0.14 * np.sin(2.0 * np.pi * b_freq * 2.0 * t_chord)) * env * 0.14
         bass[start_i:end_i, 0] += b_seg
         bass[start_i:end_i, 1] += b_seg
 
-        # Subtle stereo arpeggio (eighth-note gentle plucked bell)
         step_s = beat_s * 0.5
         steps = int(round((bars_per_chord * bar_s) / step_s))
-        note_dur_s = 0.55
-        note_n = int(round(note_dur_s * sr))
+        note_n = int(round(0.55 * sr))
         t_note = np.arange(note_n, dtype=np.float64) / sr
         note_env = (1.0 - np.exp(-t_note * 140.0)) * np.exp(-t_note * 7.5)
 
         for s_idx in range(steps):
-            # Leave occasional space for musical breathing
             if s_idx % 8 in (3, 7):
                 continue
             n_start = start_i + int(round(s_idx * step_s * sr))
-            midi = arp_midis[s_idx % len(arp_midis)]
-            freq = _midi_to_hz(midi)
+            freq = _midi_to_hz(arp_midis[s_idx % len(arp_midis)])
             tone = (
                 np.sin(2.0 * np.pi * freq * t_note)
                 + 0.16 * np.sin(2.0 * np.pi * freq * 2.0 * t_note) * np.exp(-t_note * 10.0)
             ) * note_env * (0.036 if s_idx % 2 == 0 else 0.024)
-
-            # Ping-pong stereo spread
             pan = 0.25 if s_idx % 2 == 0 else 0.75
-            gain_l = np.sqrt(1.0 - pan)
-            gain_r = np.sqrt(pan)
-
             idxs = (n_start + np.arange(note_n)) % n_samples
-            arp[idxs, 0] += tone * gain_l
-            arp[idxs, 1] += tone * gain_r
+            arp[idxs, 0] += tone * np.sqrt(1.0 - pan)
+            arp[idxs, 1] += tone * np.sqrt(pan)
 
-    # Soft sub pulse (~96 BPM on every beat, slightly accented on beat 1)
     total_beats = int(round(total_s / beat_s))
     kick_n = int(round(0.28 * sr))
     t_kick = np.arange(kick_n, dtype=np.float64) / sr
@@ -198,35 +177,348 @@ def generate_minimal_tech_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
         pitch_sweep = 48.0 + (46.0 if is_downbeat else 32.0) * np.exp(-t_kick * 28.0)
         phase = 2.0 * np.pi * np.cumsum(pitch_sweep) / sr
         k_env = (1.0 - np.exp(-t_kick * 220.0)) * np.exp(-t_kick * 13.0)
-        k_amp = 0.15 if is_downbeat else 0.085
-        kick = np.sin(phase) * k_env * k_amp
+        kick = np.sin(phase) * k_env * (0.15 if is_downbeat else 0.085)
         idxs = (k_start + np.arange(kick_n)) % n_samples
         pulse[idxs, 0] += kick
         pulse[idxs, 1] += kick
 
-    # Apply subtle stereo delay echo on arpeggio (dotted eighth feel = 0.46875s)
     delay_n = int(round(beat_s * 0.75 * sr))
     arp_wet = np.zeros_like(arp)
     arp_wet[:, 0] = np.roll(arp[:, 1], delay_n) * 0.36
     arp_wet[:, 1] = np.roll(arp[:, 0], delay_n) * 0.36
     arp = arp + arp_wet
 
-    # Gentle filtering for warm, non-fatiguing minimal tech sound
-    pad_f = _lowpass(pad, cutoff_hz=1100.0, order=3, sr=sr)
-    bass_f = _lowpass(bass, cutoff_hz=220.0, order=2, sr=sr)
-    arp_f = _lowpass(arp, cutoff_hz=2800.0, order=2, sr=sr)
-    pulse_f = _lowpass(pulse, cutoff_hz=160.0, order=2, sr=sr)
-
-    mix = pad_f + bass_f + arp_f + pulse_f
+    mix = (
+        _lowpass(pad, cutoff_hz=1100.0, order=3, sr=sr)
+        + _lowpass(bass, cutoff_hz=220.0, order=2, sr=sr)
+        + _lowpass(arp, cutoff_hz=2800.0, order=2, sr=sr)
+        + _lowpass(pulse, cutoff_hz=160.0, order=2, sr=sr)
+    )
     mix = _highpass(mix, cutoff_hz=32.0, order=2, sr=sr)
 
-    # Normalize gently to ~ -3 dBFS peak so mixer volume_db is predictable.
     peak = float(np.max(np.abs(mix)))
     if peak > 1e-6:
-        mix = mix * (0.707 / peak)
+        mix *= 0.707 / peak
 
     _write_stereo_pcm16(out_path, mix.astype(np.float32), sr)
     return out_path
+
+
+def generate_upbeat_synth_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Seamless energetic synth loop at 116 BPM with groovy bass, bright plucks and soft hi-hat.
+
+    Progression: Em - C - G - D (4 bars each = 16 bars ≈ 33.10 s exact).
+    """
+    bpm = 116.0
+    beat_s = 60.0 / bpm
+    bar_s = 4.0 * beat_s
+    bars_per_chord = 4
+    chords = [
+        # (bass_midi, pad_midis, pluck_midis)
+        (40, [52, 59, 64, 67], [64, 67, 71, 76, 71, 67, 74, 71]),  # Em
+        (36, [48, 55, 60, 64], [60, 64, 67, 72, 67, 64, 71, 67]),  # C
+        (43, [55, 59, 62, 67], [67, 71, 74, 79, 74, 71, 76, 74]),  # G
+        (38, [50, 57, 62, 66], [62, 66, 69, 74, 69, 66, 71, 69]),  # D
+    ]
+    total_s = len(chords) * bars_per_chord * bar_s
+    n_samples = int(round(total_s * sr))
+
+    pad = np.zeros((n_samples, 2), dtype=np.float64)
+    bass = np.zeros((n_samples, 2), dtype=np.float64)
+    pluck = np.zeros((n_samples, 2), dtype=np.float64)
+    drums = np.zeros((n_samples, 2), dtype=np.float64)
+    hihat = np.zeros((n_samples, 2), dtype=np.float64)
+
+    chord_len_samples = int(round(bars_per_chord * bar_s * sr))
+    t_chord = np.arange(chord_len_samples, dtype=np.float64) / sr
+
+    fade_n = int(round(0.30 * sr))
+    env = np.ones(chord_len_samples, dtype=np.float64)
+    env[:fade_n] = 0.5 * (1.0 - np.cos(np.pi * np.linspace(0.0, 1.0, fade_n)))
+    env[-fade_n:] = 0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, fade_n)))
+    # Sidechain-like rhythmic pump synced to quarter notes
+    pump = 0.68 + 0.32 * (1.0 - np.exp(-((t_chord % beat_s) / beat_s) * 4.5))
+
+    eighth_s = beat_s * 0.5
+    sixteenth_s = beat_s * 0.25
+
+    for c_idx, (bass_midi, pad_midis, pluck_midis) in enumerate(chords):
+        start_i = int(round(c_idx * bars_per_chord * bar_s * sr))
+        end_i = min(n_samples, start_i + chord_len_samples)
+        seg_n = end_i - start_i
+
+        # Airy bright synth pad
+        chord_l = np.zeros(seg_n, dtype=np.float64)
+        chord_r = np.zeros(seg_n, dtype=np.float64)
+        t_seg = t_chord[:seg_n]
+        for v_idx, midi in enumerate(pad_midis):
+            freq = _midi_to_hz(midi)
+            detune = 0.0032 * ((v_idx % 2) * 2 - 1)
+            phase = v_idx * 0.9
+            w_l = np.sin(2.0 * np.pi * freq * (1.0 - detune) * t_seg + phase) + 0.25 * np.sin(2.0 * np.pi * freq * 2.0 * t_seg)
+            w_r = np.sin(2.0 * np.pi * freq * (1.0 + detune) * t_seg + phase) + 0.25 * np.sin(2.0 * np.pi * freq * 2.0 * t_seg)
+            chord_l += w_l
+            chord_r += w_r
+        pad[start_i:end_i] += np.column_stack([chord_l, chord_r]) * (0.036 * (env[:seg_n] * pump[:seg_n])[:, None])
+
+        # Groovy syncopated bass (octave bounce pattern)
+        bass_pattern = [0, 0, 12, 0, 0, 12, 0, 7]  # semitone offsets on 8th notes
+        b_steps = int(round((bars_per_chord * bar_s) / eighth_s))
+        b_note_n = int(round(eighth_s * 0.88 * sr))
+        t_b = np.arange(b_note_n, dtype=np.float64) / sr
+        b_env = (1.0 - np.exp(-t_b * 260.0)) * np.exp(-t_b * 8.0)
+
+        for step in range(b_steps):
+            if step % 8 == 3:
+                continue  # pocket rest for groove
+            semi = bass_pattern[step % len(bass_pattern)]
+            bf = _midi_to_hz(bass_midi + semi)
+            # Warm analog-like bass (fundamental + 2nd + soft 3rd harmonic)
+            bw = (
+                np.sin(2.0 * np.pi * bf * t_b)
+                + 0.42 * np.sin(2.0 * np.pi * bf * 2.0 * t_b)
+                + 0.14 * np.sin(2.0 * np.pi * bf * 3.0 * t_b)
+            ) * b_env * (0.135 if semi == 0 else 0.088)
+            b_start = start_i + int(round(step * eighth_s * sr))
+            idxs = (b_start + np.arange(b_note_n)) % n_samples
+            bass[idxs, 0] += bw
+            bass[idxs, 1] += bw
+
+        # Bright synth plucks / arpeggio on energetic 16th/8th groove
+        p_steps = int(round((bars_per_chord * bar_s) / sixteenth_s))
+        p_note_n = int(round(0.26 * sr))
+        t_p = np.arange(p_note_n, dtype=np.float64) / sr
+        p_env = (1.0 - np.exp(-t_p * 420.0)) * np.exp(-t_p * 14.5)
+        active_mask = (0, 2, 3, 6, 8, 10, 11, 14)
+
+        for step in range(p_steps):
+            if step % 16 not in active_mask:
+                continue
+            midi = pluck_midis[(step // 2) % len(pluck_midis)]
+            pf = _midi_to_hz(midi)
+            tone = (
+                np.sin(2.0 * np.pi * pf * t_p)
+                + 0.35 * np.sin(2.0 * np.pi * pf * 2.0 * t_p) * np.exp(-t_p * 16.0)
+                + 0.14 * np.sin(2.0 * np.pi * pf * 3.0 * t_p) * np.exp(-t_p * 24.0)
+            ) * p_env * (0.068 if step % 4 == 0 else 0.046)
+            pan = 0.22 if (step % 2 == 0) else 0.78
+            p_start = start_i + int(round(step * sixteenth_s * sr))
+            idxs = (p_start + np.arange(p_note_n)) % n_samples
+            pluck[idxs, 0] += tone * np.sqrt(1.0 - pan)
+            pluck[idxs, 1] += tone * np.sqrt(pan)
+
+    # Punchy soft kick on every beat + crisp gentle offbeat clap/snap on 2 & 4
+    total_beats = int(round(total_s / beat_s))
+    kick_n = int(round(0.24 * sr))
+    t_kick = np.arange(kick_n, dtype=np.float64) / sr
+    rng = np.random.default_rng(116)
+
+    for b_idx in range(total_beats):
+        k_start = int(round(b_idx * beat_s * sr))
+        pitch_sweep = 52.0 + 78.0 * np.exp(-t_kick * 36.0)
+        phase = 2.0 * np.pi * np.cumsum(pitch_sweep) / sr
+        k_env = (1.0 - np.exp(-t_kick * 320.0)) * np.exp(-t_kick * 16.0)
+        kick = np.sin(phase) * k_env * (0.19 if b_idx % 4 == 0 else 0.15)
+        idxs = (k_start + np.arange(kick_n)) % n_samples
+        drums[idxs, 0] += kick
+        drums[idxs, 1] += kick
+
+        if b_idx % 2 == 1:
+            sn_n = int(round(0.11 * sr))
+            t_sn = np.arange(sn_n, dtype=np.float64) / sr
+            sn_noise = rng.standard_normal((sn_n, 2))
+            sn_env = (1.0 - np.exp(-t_sn * 500.0)) * np.exp(-t_sn * 36.0)
+            sn_idxs = (k_start + np.arange(sn_n)) % n_samples
+            drums[sn_idxs] += sn_noise * (sn_env * 0.042)[:, None]
+
+    # Soft filtered hi-hat on 8th notes (accented on offbeats)
+    total_eighths = int(round(total_s / eighth_s))
+    hat_n = int(round(0.065 * sr))
+    t_hat = np.arange(hat_n, dtype=np.float64) / sr
+    hat_env_base = (1.0 - np.exp(-t_hat * 800.0)) * np.exp(-t_hat * 55.0)
+    for e_idx in range(total_eighths):
+        h_start = int(round(e_idx * eighth_s * sr))
+        amp = 0.055 if (e_idx % 2 == 1) else 0.025
+        noise = rng.standard_normal((hat_n, 2))
+        idxs = (h_start + np.arange(hat_n)) % n_samples
+        hihat[idxs] += noise * (hat_env_base * amp)[:, None]
+
+    # Stereo dotted-eighth delay on bright pluck
+    delay_n = int(round(beat_s * 0.75 * sr))
+    pluck_wet = np.zeros_like(pluck)
+    pluck_wet[:, 0] = np.roll(pluck[:, 1], delay_n) * 0.34
+    pluck_wet[:, 1] = np.roll(pluck[:, 0], delay_n) * 0.34
+    pluck = pluck + pluck_wet
+
+    mix = (
+        _lowpass(pad, cutoff_hz=1850.0, order=2, sr=sr)
+        + _lowpass(bass, cutoff_hz=420.0, order=2, sr=sr)
+        + _lowpass(pluck, cutoff_hz=4600.0, order=2, sr=sr)
+        + _lowpass(drums, cutoff_hz=2600.0, order=2, sr=sr)
+        + _bandpass(hihat, 5200.0, 10500.0, order=2, sr=sr)
+    )
+    mix = _highpass(mix, cutoff_hz=35.0, order=2, sr=sr)
+
+    peak = float(np.max(np.abs(mix)))
+    if peak > 1e-6:
+        mix *= 0.707 / peak
+
+    _write_stereo_pcm16(out_path, mix.astype(np.float32), sr)
+    return out_path
+
+
+def generate_clean_lofi_music(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
+    """Seamless warm editorial Rhodes / electric piano loop at 86 BPM with light percussion.
+
+    Progression: Dm7 - G7 - Cmaj7 - A7 (4 bars each = 16 bars ≈ 44.65 s exact).
+    Ideal for arctic_minimal light theme and calm explainer narration.
+    """
+    bpm = 86.0
+    beat_s = 60.0 / bpm
+    bar_s = 4.0 * beat_s
+    bars_per_chord = 4
+    chords = [
+        # (bass_midi, rhodes_midis, top_bell_midis)
+        (50, [57, 60, 64, 65, 69], [72, 74, 76]),  # Dm9 color
+        (43, [53, 59, 62, 64, 67], [71, 74, 76]),  # G13/G7 color
+        (48, [55, 59, 62, 64, 67], [71, 72, 76]),  # Cmaj9
+        (45, [55, 61, 64, 67, 70], [69, 73, 76]),  # A7b9/A7 warm tension
+    ]
+    total_s = len(chords) * bars_per_chord * bar_s
+    n_samples = int(round(total_s * sr))
+
+    rhodes = np.zeros((n_samples, 2), dtype=np.float64)
+    bass = np.zeros((n_samples, 2), dtype=np.float64)
+    bells = np.zeros((n_samples, 2), dtype=np.float64)
+    perc = np.zeros((n_samples, 2), dtype=np.float64)
+
+    hit_len_s = bar_s * 2.0  # re-strike softly every 2 bars
+    hit_n = int(round(hit_len_s * sr))
+    t_hit = np.arange(hit_n, dtype=np.float64) / sr
+    # Gentle warm Rhodes tremolo (4.2 Hz subtle stereo pan modulation)
+    trem_l = 0.86 + 0.14 * np.sin(2.0 * np.pi * 4.2 * t_hit)
+    trem_r = 0.86 + 0.14 * np.sin(2.0 * np.pi * 4.2 * t_hit + np.pi * 0.65)
+
+    for c_idx, (bass_midi, rhodes_midis, top_midis) in enumerate(chords):
+        chord_start_s = c_idx * bars_per_chord * bar_s
+        for sub_bar in (0, 2):
+            h_start_i = int(round((chord_start_s + sub_bar * bar_s) * sr))
+            for v_idx, midi in enumerate(rhodes_midis):
+                # Subtle human strum across keys (18 ms apart)
+                strum_i = int(round(v_idx * 0.018 * sr))
+                note_len = max(1, hit_n - strum_i)
+                t_n = np.arange(note_len, dtype=np.float64) / sr
+                freq = _midi_to_hz(midi)
+                # Electric piano timbre: pure sine body + decaying tine 2nd/3rd harmonic
+                body_env = (1.0 - np.exp(-t_n * 190.0)) * np.exp(-t_n * 0.92)
+                tine_env = (1.0 - np.exp(-t_n * 520.0)) * np.exp(-t_n * 7.8)
+                sig = (
+                    np.sin(2.0 * np.pi * freq * t_n) * body_env * 0.068
+                    + np.sin(2.0 * np.pi * freq * 2.0 * t_n) * tine_env * 0.022
+                    + np.sin(2.0 * np.pi * freq * 3.0 * t_n) * tine_env * 0.009
+                )
+                pan = 0.30 + 0.40 * (v_idx / max(1, len(rhodes_midis) - 1))
+                idxs = (h_start_i + strum_i + np.arange(note_len)) % n_samples
+                rhodes[idxs, 0] += sig * np.sqrt(1.0 - pan) * trem_l[:note_len]
+                rhodes[idxs, 1] += sig * np.sqrt(pan) * trem_r[:note_len]
+
+        # Warm smooth bass (root on bar 0, gentle fifth approach on bar 3)
+        for b_pos_s, semi, dur_bars, amp in (
+            (0.0, 0, 2.0, 0.14),
+            (2.0 * bar_s, 0, 1.5, 0.12),
+            (3.5 * bar_s, 7, 0.5, 0.09),
+        ):
+            bn = int(round(dur_bars * bar_s * sr))
+            tb = np.arange(bn, dtype=np.float64) / sr
+            bf = _midi_to_hz(bass_midi - 12 + semi)
+            b_env = (1.0 - np.exp(-tb * 95.0)) * np.exp(-tb * 0.65)
+            fade_tail = np.minimum(1.0, (bn - np.arange(bn)) / max(1.0, 0.08 * sr))
+            b_sig = (np.sin(2.0 * np.pi * bf * tb) + 0.22 * np.sin(2.0 * np.pi * bf * 2.0 * tb)) * b_env * fade_tail * amp
+            b_start_i = int(round((chord_start_s + b_pos_s) * sr))
+            idxs = (b_start_i + np.arange(bn)) % n_samples
+            bass[idxs, 0] += b_sig
+            bass[idxs, 1] += b_sig
+
+        # Delicate editorial top melody sprinkles
+        for m_idx, (beat_off, midi) in enumerate(((1.5, top_midis[0]), (5.5, top_midis[1]), (10.5, top_midis[2]), (13.0, top_midis[0]))):
+            mn = int(round(1.1 * sr))
+            tm = np.arange(mn, dtype=np.float64) / sr
+            mf = _midi_to_hz(midi)
+            m_env = (1.0 - np.exp(-tm * 240.0)) * np.exp(-tm * 3.4)
+            m_sig = (np.sin(2.0 * np.pi * mf * tm) + 0.14 * np.sin(2.0 * np.pi * mf * 2.0 * tm) * np.exp(-tm * 9.0)) * m_env * 0.032
+            pan = 0.32 if m_idx % 2 == 0 else 0.68
+            m_start_i = int(round((chord_start_s + beat_off * beat_s) * sr))
+            idxs = (m_start_i + np.arange(mn)) % n_samples
+            bells[idxs, 0] += m_sig * np.sqrt(1.0 - pan)
+            bells[idxs, 1] += m_sig * np.sqrt(pan)
+
+    # Very light swung editorial percussion
+    rng = np.random.default_rng(86)
+    total_bars = len(chords) * bars_per_chord
+    kick_n = int(round(0.22 * sr))
+    t_kick = np.arange(kick_n, dtype=np.float64) / sr
+    rim_n = int(round(0.08 * sr))
+    t_rim = np.arange(rim_n, dtype=np.float64) / sr
+    shaker_n = int(round(0.055 * sr))
+    t_sh = np.arange(shaker_n, dtype=np.float64) / sr
+
+    for bar_idx in range(total_bars):
+        bar_start_s = bar_idx * bar_s
+        # Soft round kick on beat 1 and syncopated 3.5 (or 3)
+        for k_beat, k_amp in ((0.0, 0.135), (2.0, 0.105), (2.75 if bar_idx % 2 == 1 else 1.75, 0.065)):
+            k_start = int(round((bar_start_s + k_beat * beat_s) * sr))
+            f_sw = 46.0 + 42.0 * np.exp(-t_kick * 32.0)
+            ph = 2.0 * np.pi * np.cumsum(f_sw) / sr
+            k_env = (1.0 - np.exp(-t_kick * 200.0)) * np.exp(-t_kick * 14.0)
+            k_sig = np.sin(ph) * k_env * k_amp
+            idxs = (k_start + np.arange(kick_n)) % n_samples
+            perc[idxs, 0] += k_sig
+            perc[idxs, 1] += k_sig
+
+        # Soft wood rim / brush on beats 2 & 4
+        for s_beat in (1.0, 3.0):
+            s_start = int(round((bar_start_s + s_beat * beat_s) * sr))
+            noise = rng.standard_normal((rim_n, 2))
+            brush = _bandpass(noise, 1200.0, 3800.0, order=2, sr=sr)
+            s_env = (1.0 - np.exp(-t_rim * 600.0)) * np.exp(-t_rim * 42.0)
+            wood = np.sin(2.0 * np.pi * 420.0 * t_rim) * np.exp(-t_rim * 75.0) * 0.025
+            s_sig = brush * (s_env * 0.048)[:, None] + wood[:, None]
+            idxs = (s_start + np.arange(rim_n)) % n_samples
+            perc[idxs] += s_sig
+
+        # Delicate swung 8th shaker
+        for e in range(8):
+            swing = 0.045 * beat_s if (e % 2 == 1) else 0.0
+            sh_start = int(round((bar_start_s + e * 0.5 * beat_s + swing) * sr))
+            sh_noise = rng.standard_normal((shaker_n, 2))
+            sh_filt = _bandpass(sh_noise, 4500.0, 8800.0, order=2, sr=sr)
+            sh_env = (1.0 - np.exp(-t_sh * 550.0)) * np.exp(-t_sh * 60.0)
+            amp = 0.026 if (e % 2 == 1) else 0.014
+            idxs = (sh_start + np.arange(shaker_n)) % n_samples
+            perc[idxs] += sh_filt * (sh_env * amp)[:, None]
+
+    # Very clean warm filtering (no muddy rumble, no hiss)
+    mix = (
+        _lowpass(rhodes, cutoff_hz=2300.0, order=2, sr=sr)
+        + _lowpass(bass, cutoff_hz=280.0, order=2, sr=sr)
+        + _lowpass(bells, cutoff_hz=3200.0, order=2, sr=sr)
+        + _lowpass(perc, cutoff_hz=7200.0, order=2, sr=sr)
+    )
+    mix = _highpass(mix, cutoff_hz=34.0, order=2, sr=sr)
+
+    peak = float(np.max(np.abs(mix)))
+    if peak > 1e-6:
+        mix *= 0.707 / peak
+
+    _write_stereo_pcm16(out_path, mix.astype(np.float32), sr)
+    return out_path
+
+
+_MUSIC_GENERATORS = {
+    "minimal_tech": ("music_minimal_tech.wav", generate_minimal_tech_music),
+    "upbeat_synth": ("music_upbeat_synth.wav", generate_upbeat_synth_music),
+    "clean_lofi": ("music_clean_lofi.wav", generate_clean_lofi_music),
+}
 
 
 def generate_sfx_whoosh(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
@@ -238,7 +530,6 @@ def generate_sfx_whoosh(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
 
     noise_l = rng.standard_normal(n)
     noise_r = rng.standard_normal(n)
-    # Crossfaded multi-band sweep (low -> mid -> high -> mid)
     band_lo = _bandpass(np.column_stack([noise_l, noise_r]), 260.0, 900.0, order=2, sr=sr)
     band_mid = _bandpass(np.column_stack([noise_l, noise_r]), 800.0, 2200.0, order=2, sr=sr)
     band_hi = _bandpass(np.column_stack([noise_l, noise_r]), 1700.0, 4200.0, order=2, sr=sr)
@@ -248,7 +539,6 @@ def generate_sfx_whoosh(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
     w_mid = np.clip(1.0 - np.abs(pos - 0.50) * 2.6, 0.0, 1.0)
     w_hi = np.clip(1.0 - np.abs(pos - 0.72) * 3.0, 0.0, 1.0)
 
-    # Slight left-to-right stereo movement
     pan_l = np.sqrt(1.0 - (0.25 + 0.5 * pos))
     pan_r = np.sqrt(0.25 + 0.5 * pos)
 
@@ -296,12 +586,11 @@ def generate_sfx_riser(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
     n_hi = _bandpass(noise, 1400.0, 4800.0, order=2, sr=sr)
     noise_sweep = n_lo * (1.0 - pos)[:, None] + n_hi * pos[:, None]
 
-    f_sweep = 160.0 * (4.0 ** pos)  # 160 Hz -> 640 Hz
+    f_sweep = 160.0 * (4.0 ** pos)
     phase = 2.0 * np.pi * np.cumsum(f_sweep) / sr
     tone = np.sin(phase) + 0.3 * np.sin(phase * 1.5)
     tone_stereo = np.column_stack([tone, np.sin(phase + 0.25) + 0.3 * np.sin(phase * 1.5)])
 
-    # Smooth rise with soft tail fade-out (no click at end)
     attack = np.clip(pos / 0.88, 0.0, 1.0) ** 2.2
     release = np.clip((1.0 - pos) / 0.12, 0.0, 1.0)
     env = attack * np.minimum(1.0, release)
@@ -340,7 +629,6 @@ def generate_sfx_chime(out_path: Path, sr: int = SAMPLE_RATE) -> Path:
         out[start_i:, 0] += tone * np.sqrt(1.0 - pan)
         out[start_i:, 1] += tone * np.sqrt(pan)
 
-    # Smooth tail fade-out last 30 ms
     fade_n = min(int(0.03 * sr), n)
     out[-fade_n:] *= np.linspace(1.0, 0.0, fade_n)[:, None]
 
@@ -364,14 +652,31 @@ class AudioMixer:
         self.loudnorm_tp = float(self.audio_cfg.get("loudnorm_tp", -1.5))
         self.loudnorm_lra = float(self.audio_cfg.get("loudnorm_lra", 11.0))
 
-    def ensure_audio_assets(self) -> tuple[Path, dict[str, Path]]:
-        music_path = self.cfg.audio_assets_dir / "music_minimal_tech.wav"
+    def _resolve_mood(self, music_mood: str | None) -> str:
+        mood = (music_mood or "").strip().lower()
+        return mood if mood in _MUSIC_GENERATORS else "minimal_tech"
+
+    def ensure_all_music_moods(self) -> dict[str, Path]:
+        """Ensure all 3 royalty-free procedural music moods are cached in assets/audio/."""
+        paths: dict[str, Path] = {}
+        for mood, (filename, gen_fn) in _MUSIC_GENERATORS.items():
+            music_path = self.cfg.audio_assets_dir / filename
+            if not _is_valid_stereo_wav(music_path, min_duration_s=20.0):
+                self.logger.info("Generating procedural background music [%s]: %s", mood, music_path.name)
+                gen_fn(music_path)
+            paths[mood] = music_path
+        return paths
+
+    def ensure_audio_assets(self, music_mood: str = "minimal_tech") -> tuple[Path, dict[str, Path]]:
+        mood = self._resolve_mood(music_mood)
+        filename, gen_fn = _MUSIC_GENERATORS[mood]
+        music_path = self.cfg.audio_assets_dir / filename
         sfx_dir = self.cfg.audio_assets_dir / "sfx"
         sfx_dir.mkdir(parents=True, exist_ok=True)
 
         if not _is_valid_stereo_wav(music_path, min_duration_s=20.0):
-            self.logger.info("Generating procedural background music: %s", music_path.name)
-            generate_minimal_tech_music(music_path)
+            self.logger.info("Generating procedural background music [%s]: %s", mood, music_path.name)
+            gen_fn(music_path)
 
         generators = {
             "whoosh": generate_sfx_whoosh,
@@ -380,11 +685,11 @@ class AudioMixer:
             "chime": generate_sfx_chime,
         }
         sfx_paths: dict[str, Path] = {}
-        for name, gen_fn in generators.items():
+        for name, sfx_gen in generators.items():
             p = sfx_dir / f"{name}.wav"
             if not _is_valid_stereo_wav(p, min_duration_s=0.05):
                 self.logger.info("Generating procedural SFX: %s", p.name)
-                gen_fn(p)
+                sfx_gen(p)
             sfx_paths[name] = p
 
         return music_path, sfx_paths
@@ -454,11 +759,12 @@ class AudioMixer:
         total_duration_s: float,
         project_dir: Path,
     ) -> AudioMixPlan:
-        """Mix narration + ducked minimal-tech music + frame-accurate SFX via FFmpeg."""
+        """Mix narration + ducked mood-matched music + frame-accurate SFX via FFmpeg."""
         audio_dir = project_dir / "audio"
         audio_dir.mkdir(parents=True, exist_ok=True)
 
-        music_path, sfx_paths = self.ensure_audio_assets()
+        selected_mood = self._resolve_mood(storyboard.music_mood)
+        music_path, sfx_paths = self.ensure_audio_assets(music_mood=selected_mood)
         sfx_track_wav = audio_dir / "sfx_track.wav"
         mixed_wav = audio_dir / "master_mix.wav"
 
@@ -517,9 +823,10 @@ class AudioMixer:
             raise RuntimeError(f"FFmpeg audio mix failed ({proc.returncode}): {proc.stderr.strip()}")
 
         self.logger.info(
-            "Master mix ready: %s (%.2fs, %d SFX events, music=%.1fdB, loudnorm=%.1f LUFS)",
+            "Master mix ready: %s (%.2fs, mood=%s, %d SFX events, music=%.1fdB, loudnorm=%.1f LUFS)",
             mixed_wav.name,
             dur,
+            selected_mood,
             len(sfx_events),
             self.music_volume_db,
             self.loudnorm_i,
