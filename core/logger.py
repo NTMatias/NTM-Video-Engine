@@ -7,16 +7,20 @@ from pathlib import Path
 
 _SECRET_PATTERNS = [
     re.compile(r"AIza[0-9A-Za-z\-_]{20,}"),
-    re.compile(r"(GEMINI_API_KEY\s*=\s*)(\S+)", re.IGNORECASE),
+    re.compile(r"sk_[0-9A-Za-z]{20,}"),
+    re.compile(r"((?:GEMINI|ELEVENLABS|FISH_AUDIO)_API_KEY\s*=\s*)(\S+)", re.IGNORECASE),
     re.compile(r"(Bearer\s+)([0-9A-Za-z\-_.]{16,})", re.IGNORECASE),
+    re.compile(r"(xi-api-key[\"']?\s*[:=]\s*[\"']?)([0-9A-Za-z\-_]{16,})", re.IGNORECASE),
 ]
 
 
 def redact_secrets(text: str) -> str:
     cleaned = text
     cleaned = _SECRET_PATTERNS[0].sub("[REDACTED_API_KEY]", cleaned)
-    cleaned = _SECRET_PATTERNS[1].sub(r"\1[REDACTED]", cleaned)
+    cleaned = _SECRET_PATTERNS[1].sub("[REDACTED_SK_KEY]", cleaned)
     cleaned = _SECRET_PATTERNS[2].sub(r"\1[REDACTED]", cleaned)
+    cleaned = _SECRET_PATTERNS[3].sub(r"\1[REDACTED]", cleaned)
+    cleaned = _SECRET_PATTERNS[4].sub(r"\1[REDACTED]", cleaned)
     return cleaned
 
 

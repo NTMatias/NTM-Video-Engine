@@ -75,6 +75,21 @@ class EngineConfig:
         return os.environ.get("GEMINI_API_KEY", "").strip()
 
     @property
+    def elevenlabs_api_key(self) -> str:
+        return os.environ.get("ELEVENLABS_API_KEY", "").strip()
+
+    @property
+    def elevenlabs_voice_id(self) -> str:
+        env_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+        if env_id:
+            return env_id
+        return str(self.raw.get("voice", {}).get("elevenlabs_voice_id", "pNInz6obpgDQGcFmaJgB")).strip()
+
+    @property
+    def fish_audio_api_key(self) -> str:
+        return os.environ.get("FISH_AUDIO_API_KEY", "").strip()
+
+    @property
     def apps(self) -> dict[str, dict[str, str]]:
         return self.raw.get("apps", {})
 

@@ -81,6 +81,7 @@ def check_environment(cfg: EngineConfig) -> dict[str, Any]:
     truth = load_truth_base(cfg)
     pm = ProviderManager(cfg)
     hw_enc = probe_best_h264_encoder(prefer_hardware=True)
+    ve = VoiceEngine(cfg)
     return {
         "python_ok": True,
         "ffmpeg": shutil.which("ffmpeg"),
@@ -88,6 +89,7 @@ def check_environment(cfg: EngineConfig) -> dict[str, Any]:
         "piper_model_exists": cfg.piper_model_path.is_file(),
         "piper_model_path": str(cfg.piper_model_path),
         "best_h264_encoder": hw_enc,
+        "tts_engines": ve.available_engines(),
         "providers": pm.status(),
         "truth_apps": {k: {"version": v.version, "metrics": v.metrics, "screenshots": len(v.screenshots)} for k, v in truth.items()},
     }

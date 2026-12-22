@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import math
@@ -15,9 +16,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import requests
 from scipy.signal import resample_poly
 
-from core.cache import sha256_json
+from core.cache import QuotaLedger, sha256_json
 from core.config import EngineConfig
 from core.models import Storyboard, VoiceClip
 
@@ -25,6 +27,13 @@ try:
     import edge_tts  # type: ignore[import-untyped]
 except ImportError:
     edge_tts = None  # type: ignore[assignment]
+
+try:
+    from google import genai as google_genai  # type: ignore[import-untyped]
+    from google.genai import types as google_genai_types  # type: ignore[import-untyped]
+except ImportError:
+    google_genai = None  # type: ignore[assignment]
+    google_genai_types = None  # type: ignore[assignment]
 
 try:
     from piper_tts import PiperVoice, SynthesisConfig  # type: ignore[import-untyped]
@@ -35,18 +44,28 @@ except ImportError:
         PiperVoice = None  # type: ignore[assignment]
         SynthesisConfig = None  # type: ignore[assignment]
 
-CACHE_FORMAT_VERSION = "v2_48k_mono_pcm16_softtrim_m1.5db"
+CACHE_FORMAT_VERSION = "v2.1_48k_mono_pcm16_studioeq_m1.5db"
 DEFAULT_SAMPLE_RATE = 48000
 DEFAULT_LEAD_IN_S = 0.15
 DEFAULT_TAIL_OUT_S = 0.55
 DEFAULT_TRIM_MARGIN_S = 0.05
 DEFAULT_LONG_SILENCE_S = 0.08
 DEFAULT_TARGET_PEAK_DBFS = -1.5
-DEFAULT_EDGE_VOICE = "es-MX-JorgeNeural"
-DEFAULT_EDGE_PITCH = "+4Hz"
-DEFAULT_EDGE_RATE = "+6%"
-EDGE_TTS_MAX_ATTEMPTS = 2
-EDGE_TTS_BACKOFF_S = 0.6
+DEFAULT_EDGE_VOICE = "en-US-AndrewMultilingualNeural"
+DEFAULT_EDGE_PITCH = "+0Hz"
+DEFAULT_EDGE_RATE = "+2%"
+DEFAULT_ELEVENLABS_VOICE = "pNInz6obpgDQGcFmaJgB"
+DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
+DEFAULT_GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts"
+DEFAULT_GEMINI_TTS_VOICE = "Puck"
+STUDIO_EQ_FILTER = (
+    "highpass=f=75,"
+    "equalizer=f=180:width_type=o:width=1.2:g=2.4,"
+    "equalizer=f=3200:width_type=o:width=1.3:g=1.4,"
+    "acompressor=threshold=-18dB:ratio=2.2:attack=12:release=120"
+)
+EDGE_TTS_MAX_ATTEMPTS = 4
+EDGE_TTS_BACKOFF_S = 1.4
 
 
 def _read_wav_as_float32_mono(wav_path: Path) -> tuple[np.ndarray, int]:
@@ -254,8 +273,69 @@ def _adjust_word_timings(
     return adjusted
 
 
+def _parse_elevenlabs_alignment(alignment: dict[str, Any] | None) -> list[dict[str, float | str]]:
+    """Convert ElevenLabs character-level alignment into word-level timings."""
+    if not isinstance(alignment, dict):
+        return []
+    chars = alignment.get("characters") or []
+    starts = alignment.get("character_start_times_seconds") or []
+    ends = alignment.get("character_end_times_seconds") or []
+    n = min(len(chars), len(starts), len(ends))
+    if n == 0:
+        return []
+
+    words: list[dict[str, float | str]] = []
+    cur_chars: list[str] = []
+    cur_start: float | None = None
+    cur_end: float = 0.0
+
+    for i in range(n):
+        ch = str(chars[i])
+        st = float(starts[i])
+        en = float(ends[i])
+        if ch.isspace():
+            if cur_chars and cur_start is not None:
+                token = "".join(cur_chars).strip()
+                if token:
+                    words.append({"text": token, "start_s": round(cur_start, 4), "end_s": round(cur_end, 4)})
+                cur_chars = []
+                cur_start = None
+        else:
+            if cur_start is None:
+                cur_start = st
+            cur_chars.append(ch)
+            cur_end = max(cur_end, en)
+
+    if cur_chars and cur_start is not None:
+        token = "".join(cur_chars).strip()
+        if token:
+            words.append({"text": token, "start_s": round(cur_start, 4), "end_s": round(cur_end, 4)})
+    return words
+
+
+def _convert_media_to_48k_wav(
+    src_path: Path,
+    dst_wav: Path,
+    sample_rate: int,
+    *,
+    studio_eq: bool = True,
+    raw_pcm_rate: int | None = None,
+) -> None:
+    """Decode encoded audio or raw PCM16LE into 48 kHz mono PCM16 WAV with optional studio mic EQ."""
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+    if raw_pcm_rate is not None:
+        cmd.extend(["-f", "s16le", "-ar", str(raw_pcm_rate), "-ac", "1"])
+    cmd.extend(["-i", str(src_path)])
+    if studio_eq:
+        cmd.extend(["-af", STUDIO_EQ_FILTER])
+    cmd.extend(["-ar", str(sample_rate), "-ac", "1", "-c:a", "pcm_s16le", str(dst_wav)])
+    ff = subprocess.run(cmd, capture_output=True, text=True, timeout=45, check=False)
+    if ff.returncode != 0 or not dst_wav.is_file():
+        raise RuntimeError(f"FFmpeg audio conversion failed ({ff.returncode}): {ff.stderr.strip()}")
+
+
 class VoiceEngine:
-    """Expressive neural Spanish TTS engine (edge-tts primary, offline fallbacks)."""
+    """Ultra-human online TTS engine (ElevenLabs / Gemini TTS / Fish Audio / Edge Multilingual V2 + offline fallbacks)."""
 
     def __init__(self, cfg: EngineConfig, logger: logging.Logger | None = None) -> None:
         self.cfg = cfg
@@ -264,10 +344,12 @@ class VoiceEngine:
         self.sample_rate = int(self.voice_cfg.get("sample_rate", DEFAULT_SAMPLE_RATE))
         self.length_scale = float(self.voice_cfg.get("length_scale", 0.94))
         self.inter_scene_pause_s = float(self.voice_cfg.get("inter_scene_pause_s", 0.16))
-        self.preferred_engine = str(self.voice_cfg.get("preferred_engine", "edge_tts")).lower()
+        self.preferred_engine = str(self.voice_cfg.get("preferred_engine", "auto")).lower()
         self.default_persona = str(self.voice_cfg.get("default_persona", DEFAULT_EDGE_VOICE))
         self.default_pitch = str(self.voice_cfg.get("default_pitch", DEFAULT_EDGE_PITCH))
         self.default_rate = str(self.voice_cfg.get("default_rate", DEFAULT_EDGE_RATE))
+        self.studio_eq = bool(self.voice_cfg.get("studio_eq", True))
+        self.quota = QuotaLedger(cfg.cache_dir)
         self.cache_dir = cfg.cache_dir / "voice"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._piper_voice: Any | None = None
@@ -328,6 +410,12 @@ class VoiceEngine:
     def _cache_key(self, text: str, engine: str, voice: str, pitch: str, rate: str) -> str:
         if engine == "edge_tts":
             model_id = voice
+        elif engine == "elevenlabs":
+            model_id = f"{self.cfg.elevenlabs_voice_id}:{self.voice_cfg.get('elevenlabs_model', DEFAULT_ELEVENLABS_MODEL)}"
+        elif engine == "gemini_tts":
+            model_id = f"{self._resolve_gemini_voice(voice)}:{self.voice_cfg.get('gemini_tts_model', DEFAULT_GEMINI_TTS_MODEL)}"
+        elif engine == "fish_audio":
+            model_id = str(self.voice_cfg.get("fish_audio_reference_id", "") or "default")
         elif engine == "piper":
             model_id = self.cfg.piper_model_path.name
         elif engine == "kokoro":
@@ -341,12 +429,196 @@ class VoiceEngine:
                 "v": CACHE_FORMAT_VERSION,
                 "engine": engine,
                 "voice": model_id,
-                "pitch": pitch if engine == "edge_tts" else "",
+                "pitch": "+0Hz" if engine == "edge_tts" else "",
                 "rate": rate if engine == "edge_tts" else str(round(self.length_scale, 4)),
+                "studio_eq": self.studio_eq,
                 "sample_rate": self.sample_rate,
                 "text": " ".join(text.split()),
             }
         )
+
+    def _resolve_gemini_voice(self, requested_voice: str) -> str:
+        pool = self.voice_cfg.get("gemini_tts_voices") or [DEFAULT_GEMINI_TTS_VOICE]
+        if requested_voice in pool:
+            return requested_voice
+        return str(pool[0])
+
+    def _synthesize_with_elevenlabs(
+        self,
+        text: str,
+        out_wav: Path,
+    ) -> tuple[float, list[dict[str, float | str]]]:
+        api_key = self.cfg.elevenlabs_api_key
+        if not api_key:
+            raise RuntimeError("ELEVENLABS_API_KEY is not configured.")
+        rpd = int(self.voice_cfg.get("elevenlabs_rpd_limit", 40))
+        if not self.quota.can_call("elevenlabs", rpm_limit=15, rpd_limit=rpd):
+            raise RuntimeError("ElevenLabs daily/minute quota limit reached.")
+
+        voice_id = self.cfg.elevenlabs_voice_id or DEFAULT_ELEVENLABS_VOICE
+        model_id = str(self.voice_cfg.get("elevenlabs_model", DEFAULT_ELEVENLABS_MODEL))
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
+        payload = {
+            "text": text,
+            "model_id": model_id,
+            "voice_settings": {
+                "stability": 0.42,
+                "similarity_boost": 0.78,
+                "style": 0.35,
+                "use_speaker_boost": True,
+            },
+        }
+        resp = requests.post(
+            url,
+            headers={
+                "xi-api-key": api_key,
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=30,
+        )
+        self.quota.record("elevenlabs")
+        if resp.status_code != 200:
+            raise RuntimeError(f"ElevenLabs API HTTP {resp.status_code}")
+
+        body = resp.json()
+        audio_b64 = body.get("audio_base64")
+        if not audio_b64:
+            raise RuntimeError("ElevenLabs response missing audio_base64.")
+        mp3_bytes = base64.b64decode(audio_b64)
+        raw_words = _parse_elevenlabs_alignment(body.get("alignment"))
+
+        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as mp3_tmp:
+            mp3_tmp.write(mp3_bytes)
+            mp3_path = Path(mp3_tmp.name)
+        raw_wav_path = mp3_path.with_suffix(".48k.wav")
+        try:
+            _convert_media_to_48k_wav(mp3_path, raw_wav_path, self.sample_rate, studio_eq=self.studio_eq)
+            samples, sr = _read_wav_as_float32_mono(raw_wav_path)
+            duration_s, trim_start_s = self._postprocess_to_wav(samples, sr, out_wav, soft_trim=True)
+            adjusted_words = _adjust_word_timings(raw_words, trim_start_s, duration_s)
+            return duration_s, adjusted_words
+        finally:
+            mp3_path.unlink(missing_ok=True)
+            raw_wav_path.unlink(missing_ok=True)
+
+    def _synthesize_with_gemini_tts(
+        self,
+        text: str,
+        requested_voice: str,
+        out_wav: Path,
+    ) -> tuple[float, list[dict[str, float | str]]]:
+        api_key = self.cfg.gemini_api_key
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+        if google_genai is None or google_genai_types is None:
+            raise RuntimeError("google-genai package is not installed.")
+        rpd = int(self.voice_cfg.get("gemini_tts_rpd_limit", 15))
+        if not self.quota.can_call("gemini_tts", rpm_limit=4, rpd_limit=rpd):
+            raise RuntimeError("Gemini TTS quota limit reached.")
+
+        model_name = str(self.voice_cfg.get("gemini_tts_model", DEFAULT_GEMINI_TTS_MODEL))
+        voice_name = self._resolve_gemini_voice(requested_voice)
+        director_prompt = (
+            "Lee el siguiente texto en español latino con tono natural, cercano, humano y dinámico "
+            "(como un creador de tecnología en YouTube Shorts/TikTok), respetando pausas y signos. "
+            "No leas instrucciones, solo el texto:\n\n"
+            f"{text}"
+        )
+
+        client = google_genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=model_name,
+            contents=director_prompt,
+            config=google_genai_types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=google_genai_types.SpeechConfig(
+                    voice_config=google_genai_types.VoiceConfig(
+                        prebuilt_voice_config=google_genai_types.PrebuiltVoiceConfig(voice_name=voice_name)
+                    )
+                ),
+            ),
+        )
+        self.quota.record("gemini_tts")
+
+        audio_bytes: bytes | None = None
+        mime_type = ""
+        for part in response.candidates[0].content.parts:
+            inline = getattr(part, "inline_data", None)
+            if inline and getattr(inline, "data", None):
+                audio_bytes = bytes(inline.data)
+                mime_type = str(getattr(inline, "mime_type", "") or "").lower()
+                break
+        if not audio_bytes:
+            raise RuntimeError("Gemini TTS returned no inline audio data.")
+
+        is_pcm = "l16" in mime_type or "pcm" in mime_type or (not audio_bytes.startswith(b"RIFF") and not audio_bytes.startswith(b"ID3"))
+        suffix = ".pcm" if is_pcm else ".wav"
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
+            tmp_in.write(audio_bytes)
+            src_path = Path(tmp_in.name)
+        raw_wav_path = src_path.with_suffix(".48k.wav")
+        try:
+            _convert_media_to_48k_wav(
+                src_path,
+                raw_wav_path,
+                self.sample_rate,
+                studio_eq=self.studio_eq,
+                raw_pcm_rate=24000 if is_pcm else None,
+            )
+            samples, sr = _read_wav_as_float32_mono(raw_wav_path)
+            duration_s, _ = self._postprocess_to_wav(samples, sr, out_wav, soft_trim=True)
+            return duration_s, []
+        finally:
+            src_path.unlink(missing_ok=True)
+            raw_wav_path.unlink(missing_ok=True)
+
+    def _synthesize_with_fish_audio(
+        self,
+        text: str,
+        out_wav: Path,
+    ) -> tuple[float, list[dict[str, float | str]]]:
+        api_key = self.cfg.fish_audio_api_key
+        if not api_key:
+            raise RuntimeError("FISH_AUDIO_API_KEY is not configured.")
+        rpd = int(self.voice_cfg.get("fish_audio_rpd_limit", 40))
+        if not self.quota.can_call("fish_audio", rpm_limit=15, rpd_limit=rpd):
+            raise RuntimeError("Fish Audio quota limit reached.")
+
+        payload: dict[str, Any] = {
+            "text": text,
+            "format": "mp3",
+            "normalize": True,
+        }
+        ref_id = str(self.voice_cfg.get("fish_audio_reference_id", "") or "").strip()
+        if ref_id:
+            payload["reference_id"] = ref_id
+
+        resp = requests.post(
+            "https://api.fish.audio/v1/tts",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=30,
+        )
+        self.quota.record("fish_audio")
+        if resp.status_code != 200 or not resp.content:
+            raise RuntimeError(f"Fish Audio API HTTP {resp.status_code}")
+
+        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as mp3_tmp:
+            mp3_tmp.write(resp.content)
+            mp3_path = Path(mp3_tmp.name)
+        raw_wav_path = mp3_path.with_suffix(".48k.wav")
+        try:
+            _convert_media_to_48k_wav(mp3_path, raw_wav_path, self.sample_rate, studio_eq=self.studio_eq)
+            samples, sr = _read_wav_as_float32_mono(raw_wav_path)
+            duration_s, _ = self._postprocess_to_wav(samples, sr, out_wav, soft_trim=True)
+            return duration_s, []
+        finally:
+            mp3_path.unlink(missing_ok=True)
+            raw_wav_path.unlink(missing_ok=True)
 
     def _postprocess_to_wav(
         self,
@@ -422,23 +694,26 @@ class VoiceEngine:
         mp3_bytes = b""
         raw_words: list[dict[str, float | str]] = []
 
+        # CRITICAL: force +0Hz on edge_tts so the neural vocoder is NEVER digitally pitch-warped
+        safe_pitch = "+0Hz"
         for attempt in range(1, EDGE_TTS_MAX_ATTEMPTS + 1):
             try:
-                mp3_bytes, raw_words = _run_async(self._edge_tts_stream(text, voice, pitch, rate))
+                mp3_bytes, raw_words = _run_async(self._edge_tts_stream(text, voice, safe_pitch, rate))
                 if not mp3_bytes:
                     raise RuntimeError("edge-tts returned empty audio stream.")
                 break
             except Exception as exc:
                 last_exc = exc
                 if attempt < EDGE_TTS_MAX_ATTEMPTS:
+                    wait_s = EDGE_TTS_BACKOFF_S * attempt
                     self.logger.warning(
                         "edge-tts attempt %d/%d failed (%s); retrying in %.1fs...",
                         attempt,
                         EDGE_TTS_MAX_ATTEMPTS,
                         exc,
-                        EDGE_TTS_BACKOFF_S,
+                        wait_s,
                     )
-                    time.sleep(EDGE_TTS_BACKOFF_S)
+                    time.sleep(wait_s)
         else:
             raise RuntimeError(f"edge-tts failed after {EDGE_TTS_MAX_ATTEMPTS} attempts: {last_exc}")
 
@@ -448,27 +723,7 @@ class VoiceEngine:
         raw_wav_path = mp3_path.with_suffix(".48k.wav")
 
         try:
-            ff = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-i",
-                    str(mp3_path),
-                    "-ar",
-                    str(self.sample_rate),
-                    "-ac",
-                    "1",
-                    "-c:a",
-                    "pcm_s16le",
-                    str(raw_wav_path),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            if ff.returncode != 0 or not raw_wav_path.is_file():
-                raise RuntimeError(f"FFmpeg MP3->WAV conversion failed ({ff.returncode}): {ff.stderr.strip()}")
+            _convert_media_to_48k_wav(mp3_path, raw_wav_path, self.sample_rate, studio_eq=self.studio_eq)
 
             samples, sr = _read_wav_as_float32_mono(raw_wav_path)
             if samples.size == 0:
@@ -582,13 +837,25 @@ class VoiceEngine:
             raw_wav_path.unlink(missing_ok=True)
 
     def _engine_order(self) -> list[str]:
-        if self.preferred_engine == "edge_tts":
-            return ["edge_tts", "piper", "kokoro", "windows_sapi"]
-        if self.preferred_engine == "kokoro":
-            return ["kokoro", "piper", "windows_sapi"]
-        if self.preferred_engine in {"sapi", "windows_sapi"}:
-            return ["windows_sapi", "piper"]
-        return ["piper", "kokoro", "windows_sapi"]
+        base_auto = ["elevenlabs", "gemini_tts", "fish_audio", "edge_tts", "piper", "kokoro", "windows_sapi"]
+        pref = self.preferred_engine
+        if pref == "auto":
+            return base_auto
+        if pref in {"elevenlabs", "gemini_tts", "fish_audio", "edge_tts", "piper", "kokoro"}:
+            return [pref] + [e for e in base_auto if e != pref]
+        if pref in {"sapi", "windows_sapi"}:
+            return ["windows_sapi", "edge_tts", "piper"]
+        return base_auto
+
+    def available_engines(self) -> dict[str, bool]:
+        return {
+            "elevenlabs": bool(self.cfg.elevenlabs_api_key),
+            "gemini_tts": bool(self.cfg.gemini_api_key and google_genai is not None),
+            "fish_audio": bool(self.cfg.fish_audio_api_key),
+            "edge_tts": edge_tts is not None,
+            "piper": bool(PiperVoice is not None and self.cfg.piper_model_path.is_file()),
+            "windows_sapi": os.name == "nt",
+        }
 
     def _load_cached_words(self, words_path: Path) -> list[dict[str, float | str]]:
         if not words_path.is_file():
@@ -623,6 +890,12 @@ class VoiceEngine:
 
         errors: list[str] = []
         for engine in self._engine_order():
+            if engine == "elevenlabs" and not self.cfg.elevenlabs_api_key:
+                continue
+            if engine == "gemini_tts" and (not self.cfg.gemini_api_key or google_genai is None):
+                continue
+            if engine == "fish_audio" and not self.cfg.fish_audio_api_key:
+                continue
             if engine == "edge_tts" and edge_tts is None:
                 errors.append("edge_tts: package not installed")
                 continue
@@ -635,12 +908,13 @@ class VoiceEngine:
                 if not mp or not vp:
                     continue
 
+            eff_pitch = "+0Hz" if engine == "edge_tts" else eff_pitch
             digest = self._cache_key(cleaned, engine, eff_voice, eff_pitch, eff_rate)
             cache_wav = self.cache_dir / f"{digest}.wav"
             cache_words = self.cache_dir / f"{digest}.words.json"
 
             if _is_valid_pcm16_mono_wav(cache_wav, self.sample_rate):
-                if engine != "edge_tts" or cache_words.is_file():
+                if engine not in {"edge_tts", "elevenlabs"} or cache_words.is_file():
                     dur = get_wav_duration_s(cache_wav)
                     word_timings = self._load_cached_words(cache_words)
                     return cache_wav, dur, engine, True, word_timings
@@ -648,9 +922,15 @@ class VoiceEngine:
             try:
                 tmp_wav = self.cache_dir / f"{digest}.tmp.wav"
                 word_timings: list[dict[str, float | str]] = []
-                if engine == "edge_tts":
+                if engine == "elevenlabs":
+                    _, word_timings = self._synthesize_with_elevenlabs(cleaned, tmp_wav)
+                elif engine == "gemini_tts":
+                    _, word_timings = self._synthesize_with_gemini_tts(cleaned, eff_voice, tmp_wav)
+                elif engine == "fish_audio":
+                    _, word_timings = self._synthesize_with_fish_audio(cleaned, tmp_wav)
+                elif engine == "edge_tts":
                     _, word_timings = self._synthesize_with_edge_tts(
-                        cleaned, eff_voice, eff_pitch, eff_rate, tmp_wav
+                        cleaned, eff_voice, "+0Hz", eff_rate, tmp_wav
                     )
                 elif engine == "piper":
                     self._synthesize_with_piper(cleaned, tmp_wav)
@@ -791,3 +1071,62 @@ class VoiceEngine:
             tail_out_s,
         )
         return clips, narration_master, round(total_duration_s, 4)
+
+
+def audition_voices(
+    cfg: EngineConfig,
+    out_dir: Path | None = None,
+    sample_text: str = (
+        "¡Oye! ¿Alguna vez se te congeló una app en Windows 11, y ni el Administrador de Tareas abría? "
+        "Con este truco oculto, la cierras en un segundo."
+    ),
+) -> list[dict[str, Any]]:
+    """Generate short WAV audition samples of all available high-quality online voices."""
+    target_dir = out_dir or (cfg.output_dir / "voice_samples")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    ve = VoiceEngine(cfg)
+    avail = ve.available_engines()
+    results: list[dict[str, Any]] = []
+
+    jobs: list[tuple[str, str, str]] = []
+    if avail.get("elevenlabs"):
+        jobs.append(("elevenlabs", cfg.elevenlabs_voice_id, "elevenlabs_multilingual_v2"))
+    if avail.get("gemini_tts"):
+        jobs.append(("gemini_tts", "Puck", "gemini_tts_puck"))
+    if avail.get("fish_audio"):
+        jobs.append(("fish_audio", "default", "fish_audio_default"))
+    if avail.get("edge_tts"):
+        for short, vid in [
+            ("edge_andrew_v2", "en-US-AndrewMultilingualNeural"),
+            ("edge_brian_v2", "en-US-BrianMultilingualNeural"),
+            ("edge_ava_v2", "en-US-AvaMultilingualNeural"),
+            ("edge_emma_v2", "en-US-EmmaMultilingualNeural"),
+        ]:
+            jobs.append(("edge_tts", vid, short))
+
+    for engine, voice_id, label in jobs:
+        try:
+            ve_tmp = VoiceEngine(cfg)
+            ve_tmp.preferred_engine = engine
+            cache_wav, dur, used, cached, words = ve_tmp.synthesize_text_with_timings(
+                sample_text,
+                voice=voice_id,
+                pitch="+0Hz",
+                rate="+2%",
+            )
+            dst = target_dir / f"{label}.wav"
+            shutil.copy2(cache_wav, dst)
+            results.append(
+                {
+                    "label": label,
+                    "engine": used,
+                    "voice": voice_id,
+                    "path": str(dst),
+                    "duration_s": round(dur, 2),
+                    "words": len(words),
+                    "cached": cached,
+                }
+            )
+        except Exception as exc:
+            results.append({"label": label, "engine": engine, "voice": voice_id, "error": str(exc)})
+    return results

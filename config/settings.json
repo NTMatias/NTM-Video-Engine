@@ -1,6 +1,6 @@
 {
   "engine_name": "NTM Autonomous Video Engine",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "default_format": "vertical",
   "fps": 30,
   "transition_duration_s": 0.35,
@@ -46,16 +46,25 @@
     "timeout_s": 6
   },
   "voice": {
-    "preferred_engine": "edge_tts",
-    "default_persona": "es-MX-JorgeNeural",
+    "preferred_engine": "auto",
+    "default_persona": "en-US-AndrewMultilingualNeural",
     "personas": [
-      "es-MX-JorgeNeural",
-      "es-CO-GonzaloNeural",
-      "es-MX-DaliaNeural",
-      "es-AR-TomasNeural"
+      "en-US-AndrewMultilingualNeural",
+      "en-US-BrianMultilingualNeural",
+      "en-US-AvaMultilingualNeural",
+      "en-US-EmmaMultilingualNeural"
     ],
-    "default_rate": "+6%",
-    "default_pitch": "+4Hz",
+    "default_rate": "+2%",
+    "default_pitch": "+0Hz",
+    "elevenlabs_model": "eleven_multilingual_v2",
+    "elevenlabs_voice_id": "pNInz6obpgDQGcFmaJgB",
+    "elevenlabs_rpd_limit": 40,
+    "gemini_tts_model": "gemini-2.5-flash-preview-tts",
+    "gemini_tts_voices": ["Puck", "Charon", "Kore", "Fenrir", "Aoede"],
+    "gemini_tts_rpd_limit": 15,
+    "fish_audio_reference_id": "",
+    "fish_audio_rpd_limit": 40,
+    "studio_eq": true,
     "piper_model": "assets/voices/es_MX-ald-medium.onnx",
     "length_scale": 0.94,
     "sample_rate": 48000,

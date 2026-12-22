@@ -49,3 +49,24 @@ def test_subtle_storytelling_and_no_app_in_hook():
         assert app_name not in sb.scenes[0].narration.lower(), f"Hook should not spoil app name for {app_key}"
         for s in sb.scenes:
             assert find_forbidden_claims(s.narration) == []
+            assert s.voice_pitch == "+0Hz", "Digital pitch warping must stay disabled (+0Hz)"
+
+
+def test_elevenlabs_alignment_parser_and_secret_redaction():
+    from core.logger import redact_secrets
+    from engines.voice.tts import _parse_elevenlabs_alignment
+
+    align = {
+        "characters": list("Hola mundo"),
+        "character_start_times_seconds": [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45],
+        "character_end_times_seconds": [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5],
+    }
+    words = _parse_elevenlabs_alignment(align)
+    assert len(words) == 2
+    assert words[0]["text"] == "Hola"
+    assert words[1]["text"] == "mundo"
+
+    redacted = redact_secrets("ELEVENLABS_API_KEY=abc123456789 FISH_AUDIO_API_KEY=xyz987654321 sk_abcdef123456789012345678")
+    assert "abc123456789" not in redacted
+    assert "xyz987654321" not in redacted
+    assert "sk_abcdef" not in redacted

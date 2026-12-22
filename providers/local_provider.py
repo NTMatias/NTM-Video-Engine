@@ -46,10 +46,10 @@ APP_THEME_PREFERENCES: dict[str, list[str]] = {
 }
 
 VOICE_PERSONAS: list[str] = [
-    "es-MX-JorgeNeural",
-    "es-CO-GonzaloNeural",
-    "es-MX-DaliaNeural",
-    "es-AR-TomasNeural",
+    "en-US-AndrewMultilingualNeural",
+    "en-US-BrianMultilingualNeural",
+    "en-US-AvaMultilingualNeural",
+    "en-US-EmmaMultilingualNeural",
 ]
 
 APP_VOICE_OFFSETS: dict[str, int] = {
@@ -179,14 +179,14 @@ def get_archetype_sequence(archetype: str, app_key: str) -> list[VisualType]:
 
 
 def get_scene_prosody(visual_type: VisualType, index: int) -> tuple[str, str]:
-    """Return (voice_pitch, voice_rate) for expressive human pacing per scene role."""
+    """Return (voice_pitch, voice_rate) with ZERO pitch warping for natural human speech."""
     if index == 0 or visual_type == "hook_kinetic":
-        return "+10Hz", "+10%"
+        return "+0Hz", "+5%"
     if visual_type in {"metric_highlight", "comparison_split", "waveform_callout"}:
-        return "+6Hz", "+7%"
+        return "+0Hz", "+3%"
     if visual_type == "cta_card":
-        return "+5Hz", "+6%"
-    return "+2Hz", "+5%"
+        return "+0Hz", "+2%"
+    return "+0Hz", "+1%"
 
 
 def apply_dynamic_prosody(scenes: list[SceneSpec]) -> None:

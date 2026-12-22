@@ -70,9 +70,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--voice",
-        choices=["auto", "jorge", "gonzalo", "dalia", "tomas"],
+        choices=["auto", "andrew", "brian", "ava", "emma", "jorge", "gonzalo", "dalia", "tomas"],
         default="auto",
-        help="Voz neural latina de edge-tts o 'auto' para rotación inteligente.",
+        help="Voz neural online o 'auto' para rotación inteligente.",
+    )
+    parser.add_argument(
+        "--tts-engine",
+        dest="tts_engine",
+        choices=["auto", "elevenlabs", "gemini_tts", "fish_audio", "edge_tts", "piper"],
+        default="auto",
+        help="Motor TTS online/local ('auto' prioriza ElevenLabs/Gemini/Fish si hay clave, luego Edge Multilingual V2).",
+    )
+    parser.add_argument(
+        "--audition-voices",
+        action="store_true",
+        help="Genera muestras WAV de todas las voces online disponibles en output/voice_samples/.",
     )
     parser.add_argument(
         "--no-history",
@@ -83,6 +95,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 _VOICE_ALIASES = {
+    "andrew": "en-US-AndrewMultilingualNeural",
+    "brian": "en-US-BrianMultilingualNeural",
+    "ava": "en-US-AvaMultilingualNeural",
+    "emma": "en-US-EmmaMultilingualNeural",
     "jorge": "es-MX-JorgeNeural",
     "gonzalo": "es-CO-GonzaloNeural",
     "dalia": "es-MX-DaliaNeural",
@@ -103,6 +119,15 @@ def main(argv: list[str] | None = None) -> int:
         report = check_environment(cfg)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
+
+    if args.audition_voices:
+        from engines.voice.tts import audition_voices
+        samples = audition_voices(cfg)
+        print(json.dumps(samples, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.tts_engine and args.tts_engine != "auto":
+        cfg.raw.setdefault("voice", {})["preferred_engine"] = args.tts_engine
 
     if args.list_projects:
         projects = list_projects(cfg)
