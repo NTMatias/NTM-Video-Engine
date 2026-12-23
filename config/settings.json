@@ -10,7 +10,7 @@
     "safetune": {
       "name": "SafeTune",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\safetune",
-      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\safetune\\target\\release\\safetune.exe",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Apps\\safetune.exe",
       "github_url": "https://github.com/NTMatias/safetune",
       "accent_hex": "#10B981",
       "secondary_hex": "#A3E635"
@@ -18,7 +18,7 @@
     "streamlite": {
       "name": "StreamLite",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\streamlite",
-      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\streamlite\\target\\release\\streamlite.exe",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Apps\\streamlite.exe",
       "github_url": "https://github.com/NTMatias/streamlite",
       "accent_hex": "#FF3355",
       "secondary_hex": "#FFB020"
@@ -26,7 +26,7 @@
     "clipcut": {
       "name": "ClipCut",
       "repo_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\clipcut",
-      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\clipcut\\target\\release\\clipcut.exe",
+      "exe_path": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\NTM-Apps\\clipcut.exe",
       "github_url": "https://github.com/NTMatias/clipcut",
       "accent_hex": "#38BDF8",
       "secondary_hex": "#F472B6"
