@@ -7,18 +7,20 @@ from core.config import EngineConfig
 from core.models import SceneSpec, Storyboard, VideoFormat
 from core.truth_base import AppTruth
 
-StudioFormatStyle = Literal["pulso_editorial", "dolor_a_prueba", "joya_interactiva"]
+StudioFormatStyle = Literal["pulso_editorial", "dolor_a_prueba", "joya_interactiva", "motor_autonomo"]
 
 STUDIO_FORMAT_STYLES: tuple[StudioFormatStyle, ...] = (
     "pulso_editorial",
     "dolor_a_prueba",
     "joya_interactiva",
+    "motor_autonomo",
 )
 
 APP_DEFAULT_STYLE: dict[str, StudioFormatStyle] = {
     "safetune": "pulso_editorial",
     "streamlite": "dolor_a_prueba",
     "clipcut": "joya_interactiva",
+    "video_engine": "motor_autonomo",
 }
 
 FORBIDDEN_JARGON_TERMS: tuple[str, ...] = (
@@ -270,6 +272,92 @@ def build_showcase_plan(
             secondary_hex="#FF9F1C",
             beats=beats,
             github_url=github_url,
+        )
+
+    # ------------------------------------------------------------------
+    # FORMATO D — motor_autonomo (NTM Video Engine) ~29s, meta showcase
+    # ------------------------------------------------------------------
+    if format_style == "motor_autonomo":
+        ve_url = "https://github.com/NTMatias/NTM-Video-Engine"
+        beats = [
+            ShowcaseBeat(
+                index=0,
+                scene_id="b0_meta_terminal",
+                beat_kind="ve_meta_terminal_hook",
+                narration="¡¿Y si te digo que ESTE video completo lo creó un solo comando en mi PC?!",
+                headline="¿ESTE VIDEO? UN SOLO COMANDO",
+                subtext="python main.py --mode autonomous",
+                badges=["100% POR CÓDIGO"],
+                sfx="whoosh",
+                music_energy=0.88,
+            ),
+            ShowcaseBeat(
+                index=1,
+                scene_id="b1_pipeline_nodes",
+                beat_kind="ve_pipeline_nodes",
+                narration="¡Mira NTM Video Engine! Investiga el tema, escribe el guion y crea la voz y efectos solo.",
+                headline="NTM VIDEO ENGINE",
+                subtext="De idea a MP4 sin editar",
+                badges=["1. Investiga", "2. Guion + Escenas", "3. Voz + 70 SFX", "4. Render + QC"],
+                sfx="pop",
+                music_energy=0.86,
+            ),
+            ShowcaseBeat(
+                index=2,
+                scene_id="b2_real_outputs",
+                beat_kind="ve_real_outputs_showcase",
+                narration="¡Pone animaciones, subtítulos al ritmo de la voz y capturas reales de tus apps!",
+                headline="HECHO POR EL MOTOR",
+                badges=["Animaciones GSAP", "Subtítulos exactos", "Capturas reales"],
+                use_real_app=True,
+                sfx="riser",
+                music_energy=0.84,
+            ),
+            ShowcaseBeat(
+                index=3,
+                scene_id="b3_qc_autopilot",
+                beat_kind="ve_qc_autopilot",
+                narration="Antes de terminar, revisa diez pruebas de calidad para que salga listo sin fallos.",
+                headline="CONTROL DE CALIDAD 10/10",
+                badges=["1080x1920 30 FPS", "Audio -14 LUFS", "Sin pantallas negras", "Gate G5 Visual"],
+                stamp_text="QC 10/10 APROBADO",
+                sfx="pop",
+                music_energy=0.82,
+            ),
+            ShowcaseBeat(
+                index=4,
+                scene_id="b4_honest_stack",
+                beat_kind="ve_honest_stack",
+                narration="Corre en Windows con Python y FFmpeg, usa voces gratis o ElevenLabs y es código abierto.",
+                headline="LISTO PARA USAR",
+                badges=["Windows + Python + FFmpeg", "Voces gratis o ElevenLabs", "Packs para Shorts, TikTok y Reels"],
+                sfx="chime",
+                music_energy=0.78,
+            ),
+            ShowcaseBeat(
+                index=5,
+                scene_id="b5_cta",
+                beat_kind="ve_cta",
+                narration="¡Pruébalo gratis en GitHub, clónalo hoy y empieza a crear tus videos en piloto automático!",
+                headline="¡AUTOMATIZA TUS VIDEOS!",
+                subtext="Link en el perfil",
+                badges=[ve_url.replace("https://", "")],
+                sfx="pop",
+                music_energy=0.72,
+            ),
+        ]
+        return ShowcasePlan(
+            format_style=format_style,
+            app_key=app_key,
+            app_name="NTM Video Engine",
+            title="Este video lo hizo un solo comando: NTM Video Engine",
+            description=f"NTM Video Engine gratis y open source: {ve_url}",
+            hashtags=["#Automatizacion", "#Python", "#FFmpeg", "#IA", "#OpenSource", "#NTMSoft"],
+            music_mood="upbeat_synth",
+            accent_hex="#8B5CF6",
+            secondary_hex="#22D3EE",
+            beats=beats,
+            github_url=ve_url,
         )
 
     # ------------------------------------------------------------------

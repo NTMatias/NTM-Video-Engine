@@ -64,9 +64,40 @@ def generate_and_select_idea(
 ) -> tuple[IdeaCandidate, list[IdeaCandidate]]:
     """Generate 6+ scored IdeaCandidates, penalize repetition via IdeaHistory, and select the winner."""
     normalized_app = (app_filter or "auto").strip().lower()
-    if normalized_app not in ("auto", "safetune", "streamlite", "clipcut", "ecosystem"):
+    if normalized_app not in ("auto", "safetune", "streamlite", "clipcut", "ecosystem", "video_engine"):
         logger.warning("App desconocida '%s'; usando 'auto'.", app_filter)
         normalized_app = "auto"
+
+    if normalized_app == "video_engine":
+        from core.models import IdeaScoreBreakdown
+        ve_score = IdeaScoreBreakdown(
+            interest=9,
+            originality=9,
+            utility=9,
+            demo_ease=10,
+            retention=9,
+            audience_fit=9,
+            resource_availability=10,
+            verifiability=10,
+        )
+        selected = IdeaCandidate(
+            id="video_engine_motor_autonomo",
+            slug="video_engine_motor_autonomo",
+            app_key="video_engine",
+            title="Este video lo hizo un solo comando: NTM Video Engine",
+            hook="¿Y si te digo que ESTE video completo lo creó un solo comando en mi PC?",
+            angle="meta_showcase",
+            core_promise="Un solo comando investiga, escribe guion, genera voz, efectos, animaciones, subtítulos, valida QC 10/10 y exporta el MP4 listo para redes.",
+            target_audience="Creadores tech, desarrolladores en Windows y usuarios que quieren automatizar Shorts, TikTok y Reels con herramientas open source.",
+            format=video_format,
+            score=ve_score,
+            total_score=ve_score.total,
+            reasoning="Showcase meta 100% verificable usando capturas reales de los videos generados por NTM Video Engine.",
+        )
+        if record_history:
+            history = IdeaHistory(cfg.cache_dir)
+            history.record(slug=selected.slug, app_key=selected.app_key, title=selected.title)
+        return selected, [selected]
 
     provider = local_provider or GroundedLocalProvider()
     candidates = provider.generate_ideas(

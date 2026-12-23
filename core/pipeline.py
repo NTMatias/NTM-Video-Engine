@@ -271,7 +271,7 @@ class AutonomousPipeline:
 
             if "storyboard" not in manifest.completed_stages or manifest.storyboard is None:
                 t0 = time.perf_counter()
-                if use_studio_v4 and idea.app_key in ("safetune", "streamlite", "clipcut"):
+                if use_studio_v4 and idea.app_key in ("safetune", "streamlite", "clipcut", "video_engine"):
                     resolved_style = resolve_studio_style(idea.app_key, req_style)
                     studio_plan = build_showcase_plan(idea.app_key, resolved_style, self.cfg, self.truth_base)
                     sb = showcase_plan_to_storyboard(studio_plan, video_format)

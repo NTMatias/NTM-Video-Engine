@@ -180,6 +180,56 @@ _APP_PACK_SPECS: dict[str, dict[str, Any]] = {
             "¿Lo usarías para grabar clips o hacer directo?"
         ),
     },
+    "video_engine": {
+        "display_name": "NTM Video Engine",
+        "repo_url": "https://github.com/NTMatias/NTM-Video-Engine",
+        "youtube_title": "Este video lo hizo un solo comando | NTM Video Engine (Gratis) #Shorts",
+        "youtube_description": (
+            "¿Y si te digo que este video completo se creó con un solo comando en mi PC?\n\n"
+            "NTM Video Engine es mi motor modular, GRATIS y open source en Python para Windows "
+            "que automatiza la producción completa de videos cortos:\n\n"
+            "✅ Investiga el tema, arma el guion y genera la narración + efectos SFX\n"
+            "✅ Animaciones deterministas con GSAP / HyperFrames + Chrome CDP y FFmpeg\n"
+            "✅ Subtítulos sincronizados palabra por palabra y capturas reales de tus apps\n"
+            "✅ Control de calidad automático 10/10 antes de exportar el MP4\n"
+            "✅ Soporta voces gratuitas (Edge / Piper) y ElevenLabs opcional\n"
+            "✅ Packs y publicador oficial OAuth para YouTube Shorts, TikTok e Instagram Reels\n\n"
+            "Código fuente (MIT):\n"
+            "https://github.com/NTMatias/NTM-Video-Engine\n\n"
+            "Más herramientas en NTM Soft (@ntmsoft):\n"
+            "https://github.com/NTMatias\n\n"
+            "#NTMVideoEngine #Python #FFmpeg #Automatizacion #OpenSource #IA #NTMSoft #Shorts"
+        ),
+        "youtube_tags": [
+            "ntm video engine",
+            "automatizar videos python",
+            "ffmpeg",
+            "shorts automaticos",
+            "open source",
+            "windows",
+            "ntm soft",
+            "shorts",
+        ],
+        "tiktok_caption": (
+            "Este video completo lo generó UN SOLO COMANDO en mi PC 🤖 NTM Video Engine: "
+            "guion, voz, efectos, animaciones, subtítulos y QC 10/10 automático. "
+            "Gratis y open source en GitHub (@ntmsoft) 🔗 #Python #Automatizacion #FFmpeg #OpenSource #TechES #NTMSoft"
+        ),
+        "instagram_caption": (
+            "¿Y si te digo que ESTE video lo creó un solo comando en mi PC? 🤖\n\n"
+            "NTM Video Engine (Python + FFmpeg + GSAP, gratis y open source):\n"
+            "• Investiga, redacta guion y sincroniza subtítulos\n"
+            "• Voz gratis (Edge/Piper) o ElevenLabs opcional + SFX\n"
+            "• Capturas reales y control de calidad 10/10\n"
+            "• Packs listos para Shorts, TikTok y Reels\n\n"
+            "Repositorio oficial en la bio (github.com/NTMatias/NTM-Video-Engine) 🚀\n\n"
+            "#NTMVideoEngine #Python #Automatizacion #FFmpeg #OpenSource #NTMSoft"
+        ),
+        "pinned_comment": (
+            "Código fuente GRATIS (MIT): https://github.com/NTMatias/NTM-Video-Engine "
+            "¿Te gustaría un tutorial paso a paso para correrlo en tu PC?"
+        ),
+    },
 }
 
 
@@ -248,7 +298,7 @@ def find_latest_app_videos(output_dir: Path) -> dict[str, Path]:
     latest: dict[str, Path] = {}
     if not output_dir.is_dir():
         return latest
-    for app_key in ("clipcut", "safetune", "streamlite"):
+    for app_key in ("clipcut", "safetune", "streamlite", "video_engine"):
         candidates = sorted(
             output_dir.glob(f"{app_key}_*_vertical_*.mp4"),
             key=lambda p: (p.stat().st_mtime, p.name),
@@ -284,7 +334,7 @@ def write_all_publish_packs(cfg: EngineConfig) -> dict[str, Any]:
         "",
     ]
 
-    for app_key in ("clipcut", "safetune", "streamlite"):
+    for app_key in ("clipcut", "safetune", "streamlite", "video_engine"):
         vp = videos.get(app_key)
         pack = build_publish_pack(app_key, vp, brand=BRAND_INFO)
         out_json = packs_dir / f"{app_key}_publish_pack.json"
@@ -724,7 +774,7 @@ class SocialPublisher:
     ) -> dict[str, Any]:
         videos = find_latest_app_videos(self.cfg.output_dir)
         out: dict[str, Any] = {}
-        for app_key in ("clipcut", "safetune", "streamlite"):
+        for app_key in ("clipcut", "safetune", "streamlite", "video_engine"):
             vp = videos.get(app_key)
             if vp is None:
                 out[app_key] = {"app_key": app_key, "status": "skipped", "reason": "No MP4 found in output/"}

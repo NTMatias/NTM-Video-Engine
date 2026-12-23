@@ -37,6 +37,30 @@ def build_research_brief(
     limits: list[str] = []
     primary_sources: list[str] = []
 
+    if idea.app_key == "video_engine":
+        ve_url = "https://github.com/NTMatias/NTM-Video-Engine"
+        primary_sources.append(ve_url)
+        ve_facts = [
+            "NTM Video Engine es un motor modular en Python para Windows 10/11 bajo licencia MIT.",
+            "Con un solo comando (python main.py --mode autonomous) investiga temas, genera guion, voz, efectos SFX, subtítulos y renderiza MP4 vertical/horizontal/cuadrado.",
+            "Combina HyperFrames, MotionMaxxing (motion.js + GSAP) y principios de animación con renderizado determinista vía Chrome CDP y FFmpeg.",
+            "Soporta voces gratuitas (Edge Multilingual V2 / Piper) y ElevenLabs con timestamps exactos y caché SHA-256.",
+            "Ejecuta 10/10 comprobaciones automáticas de calidad (resolución, audio, duración, pantallas negras y Gate G5 visual).",
+            "Incluye publicador oficial OAuth 2.0 y generador de packs de títulos, descripciones y hashtags para YouTube Shorts, TikTok e Instagram Reels.",
+        ]
+        for ft in ve_facts:
+            facts.append(ResearchFact(statement=ft, source=ve_url, source_type="local_repo", verified=True))
+        limits.append("Requiere Python 3.12, FFmpeg y Chrome/Node en Windows; ElevenLabs y publicación por API requieren claves/tokens opcionales.")
+        return ResearchBrief(
+            idea_id=idea.id,
+            app_key=idea.app_key,
+            summary="NTM Video Engine: pipeline autónomo de producción de video tech en Python + FFmpeg + Chrome CDP + GSAP.",
+            facts=facts,
+            limits_and_disclaimers=limits,
+            forbidden_claims=list(FORBIDDEN_EXAGGERATIONS),
+            primary_sources=primary_sources,
+        )
+
     target_keys = (
         ["safetune", "streamlite", "clipcut"]
         if idea.app_key == "ecosystem"

@@ -18,14 +18,20 @@ from integrations.social_publisher import (
 
 
 def test_build_publish_pack_all_apps() -> None:
-    for app in ("clipcut", "safetune", "streamlite"):
+    expected_repos = {
+        "clipcut": "github.com/NTMatias/clipcut",
+        "safetune": "github.com/NTMatias/safetune",
+        "streamlite": "github.com/NTMatias/streamlite",
+        "video_engine": "github.com/NTMatias/NTM-Video-Engine",
+    }
+    for app, repo in expected_repos.items():
         pack = build_publish_pack(app, Path(f"output/{app}_test.mp4"))
         assert pack["brand"] == BRAND_INFO["name"]
         assert pack["handle"] == "@ntmsoft"
         assert pack["app_key"] == app
         assert len(pack["youtube"]["title"]) <= 95
         assert "#Shorts" in pack["youtube"]["title"]
-        assert f"github.com/NTMatias/{app}" in pack["youtube"]["description"]
+        assert repo in pack["youtube"]["description"]
         assert len(pack["tiktok"]["caption"]) > 40
         assert len(pack["instagram"]["caption"]) > 60
         assert pack["youtube"]["pinned_comment"]

@@ -1161,6 +1161,299 @@ def _build_beat_html_js(
             _sfx("swipe", ti, 0.0)
             _sfx("pop" if i < 2 else "ding", ti + 4, 1.5)
 
+    # ==================================================================
+    # FORMAT D: motor_autonomo (NTM Video Engine) — HYPER-KINETIC v4.3
+    # ==================================================================
+    elif k == "ve_meta_terminal_hook":
+        done_f = f0 + 34
+        pop_f = min(f1 - 14, done_f + 22)
+        for tf in range(f0 + 6, done_f, 5):
+            _sfx("tick", tf, 0.5)
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(139,92,246,0.58)")}
+          {sparks}
+          <div class="ve-hook-head" id="ve-hh-{idx}">{_kinetic_words_html(beat.headline, f"ve-hh-{idx}")}</div>
+          <div class="ve-term-card" id="ve-tm-{idx}" data-ui="1" style="width:{int(w * 0.90)}px;">
+            <div class="ve-term-bar">
+              <div class="ve-dots"><span></span><span></span><span></span></div>
+              <div class="ve-term-title">Windows PowerShell</div>
+            </div>
+            <div class="ve-term-body">
+              <div class="ve-cmd-line"><span class="ve-prompt">$</span> <span>python main.py --mode autonomous</span></div>
+              <div class="ve-log-line" id="ve-l1-{idx}">[OK] Guion + 6 escenas listas</div>
+              <div class="ve-log-line" id="ve-l2-{idx}">[OK] Voz expresiva + 70 SFX</div>
+              <div class="ve-log-line" id="ve-l3-{idx}">[OK] Video MP4 exportado 10/10</div>
+              <div class="ve-prog-wrap">
+                <div class="ve-prog-track"><div class="ve-prog-fill" id="ve-pf-{idx}"></div></div>
+                <div class="ve-prog-pct" id="ve-pct-{idx}">0%</div>
+              </div>
+            </div>
+          </div>
+          <div class="ve-stamp-pill" id="ve-sp-{idx}" data-ui="1">100% POR CÓDIGO</div>
+          <div class="sf-ripple" id="ve-rip-{idx}" style="border-color:{sec};"></div>
+          {_spark_burst_html(f"ve-br-{idx}", accent)}
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#ve-hh-{idx} .kw', {f0}, 4, {{ fromY: 42, fromScale: 1.45, frames: 7 }});",
+            f"D.squashLand(M, '#ve-tm-{idx}', {f0 + 3}, {{ dropY: -60, enterFrames: 7 }});",
+            f"M.kf('#ve-pf-{idx}', 'scaleX', [[{f0 + 6}, 0.05, 'cruise'], [{done_f}, 1.0, 'whip']]);",
+            f"M.count('#ve-pct-{idx}', {{ from: 0, to: 100, at: {f0 + 6}, frames: {max(10, done_f - f0 - 6)}, round: true, format: v => v + '%' }});",
+            f"D.anticipateLaunch(M, '#ve-l1-{idx}', {f0 + 12}, -50, 0, {{ mode: 'enter', launchFrames: 6 }});",
+            f"D.anticipateLaunch(M, '#ve-l2-{idx}', {f0 + 22}, -50, 0, {{ mode: 'enter', launchFrames: 6 }});",
+            f"D.anticipateLaunch(M, '#ve-l3-{idx}', {done_f - 1}, -50, 0, {{ mode: 'enter', launchFrames: 6 }});",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {done_f}, 0.42);",
+            f"D.cameraPunch(M, '#scene-{idx}', {done_f}, 14);",
+            f"D.rippleBurst(M, '#ve-rip-{idx}', {done_f + 1}, {int(w * 0.5)}, {int(h * 0.48)}, 240);",
+            f"D.spawnClickBurst(M, '#ve-br-{idx}', {done_f + 1}, {int(w * 0.5)}, {int(h * 0.48)});",
+            f"D.oversizeArrival(M, '#ve-sp-{idx}', {pop_f}, 1.85, {{ frames: 6, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#ve-sp-{idx}', {pop_f + 8}, {f1}, 12, 1.08);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 8, 0.42, 0.12);",
+        ]
+        _sfx("slam", f0 + 1, 1.2)
+        _sfx("pop", f0 + 12, 0.8)
+        _sfx("pop", f0 + 22, 0.8)
+        _sfx("ding", done_f, 1.5)
+        _sfx("slam", done_f + 1, 1.8)
+        _sfx("chime", pop_f, 1.0)
+
+    elif k == "ve_pipeline_nodes":
+        node_labels = beat.badges[:4]
+        n_times = [
+            f0 + max(14, int(dur_f * 0.16)),
+            f0 + max(28, int(dur_f * 0.36)),
+            f0 + max(44, int(dur_f * 0.56)),
+            f0 + max(60, int(dur_f * 0.76)),
+        ]
+        nodes_html = "".join(
+            f'<div class="ve-node" id="ve-nd-{idx}-{ni}" data-ui="1">'
+            f'<span class="ve-node-idx">{ni + 1}</span>'
+            f'<span class="ve-node-txt">{_esc(lbl)}</span>'
+            f'<span class="ve-node-tag" id="ve-nt-{idx}-{ni}">AUTO</span>'
+            f'</div>'
+            for ni, lbl in enumerate(node_labels)
+        )
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(34,211,238,0.50)")}
+          {sparks}
+          <div class="ve-hero-halo" id="ve-hl-{idx}" aria-hidden="true"></div>
+          <div class="ve-brand-head" id="ve-bh-{idx}">{_esc(beat.headline)}</div>
+          <div class="ve-sub-head" id="ve-sh-{idx}">{_kinetic_words_html(beat.subtext, f"ve-sh-{idx}")}</div>
+          <div class="ve-node-grid" id="ve-ng-{idx}" style="width:{int(w * 0.90)}px;">
+            {nodes_html}
+          </div>
+          <div class="sf-ripple" id="ve-nrip1-{idx}" style="border-color:{accent};"></div>
+          <div class="sf-ripple" id="ve-nrip2-{idx}" style="border-color:{sec};"></div>
+          {_spark_burst_html(f"ve-nbr1-{idx}", accent)}
+          {_spark_burst_html(f"ve-nbr2-{idx}", sec)}
+          {_svg_cursor(f"ve-ncur-{idx}", sec)}
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.screenFlash(M, '#ji-fl-{idx}', {f0}, 0.34);",
+            f"D.oversizeArrival(M, '#ve-bh-{idx}', {f0}, 1.75, {{ frames: 7, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#ve-hl-{idx}', {f0}, {f1}, 22, 1.2);",
+            f"D.overlapGroup(M, '#ve-sh-{idx} .kw', {f0 + 4}, 3, {{ fromY: 22, fromScale: 1.25, frames: 6 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
+        ]
+        _sfx("slam", f0 + 1, 1.5)
+        for ni in range(len(node_labels)):
+            nt = n_times[ni]
+            dir_x = -80 if ni % 2 == 0 else 80
+            js += [
+                f"D.anticipateLaunch(M, '#ve-nd-{idx}-{ni}', {max(f0 + 6, nt - 8)}, {dir_x}, 0, {{ mode: 'enter', launchFrames: 7 }});",
+                f"D.buttonFlash(M, '#ve-nd-{idx}-{ni}', {nt}, 'rgba(139,92,246,0.42)', '{accent if ni % 2 == 0 else sec}');",
+                f"D.cameraPunch(M, '#scene-{idx}', {nt + 1}, 8);",
+            ]
+            _sfx("swipe", max(f0 + 6, nt - 8), 0.0)
+            _sfx("click" if ni in (1, 3) else "pop", nt, 1.6)
+            _sfx("ding", nt + 2, 1.0)
+        # Cursor arcs to node 2 and node 4 cleanly
+        js += [
+            f"D.arcCursorToEl(M, '#ve-ncur-{idx}', {{ x: 840, y: 520 }}, '#ve-nd-{idx}-1', {n_times[0] + 2}, {max(10, n_times[1] - n_times[0] - 2)}, {n_times[1]}, {{ rippleEl: '#ve-nrip1-{idx}', burstEl: '#ve-nbr1-{idx}', rippleSize: 185, pressTarget: false }});",
+            f"D.arcCursorToEl(M, '#ve-ncur-{idx}', {{ x: 240, y: 760 }}, '#ve-nd-{idx}-3', {n_times[2] + 2}, {max(10, n_times[3] - n_times[2] - 2)}, {n_times[3]}, {{ rippleEl: '#ve-nrip2-{idx}', burstEl: '#ve-nbr2-{idx}', rippleSize: 185, hideAt: {f1}, pressTarget: false }});",
+        ]
+
+    elif k == "ve_real_outputs_showcase":
+        c1 = f0 + max(18, int(dur_f * 0.30))
+        c2 = f0 + max(38, int(dur_f * 0.62))
+        chip_list = beat.badges[:3]
+        chips = "".join(
+            f'<div class="ve-chip" id="ve-ch-{idx}-{ci}" data-ui="1">{_esc(b)}</div>'
+            for ci, b in enumerate(chip_list)
+        )
+        c_times = [f0 + min(20, int(dur_f * 0.22)), c1 + 4, min(f1 - 14, c2 + 4)]
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(139,92,246,0.48)")}
+          {sparks}
+          <div class="ve-mid-head" id="ve-mh-{idx}">{_kinetic_words_html(beat.headline, f"ve-mh-{idx}")}</div>
+          <div class="sf-crop-card ve-collage-card sf-sheen-host" id="ve-cf-{idx}" data-ui="captured" style="width:{app_w}px;">
+            <img class="sf-crop-img" src="{shot_rel or ''}" alt="Videos reales generados por NTM Video Engine" />
+            <div class="sf-focus-ring" id="ve-fr1-{idx}" style="left:4%;top:4%;width:29.5%;height:86%;border-color:#38BDF8;"></div>
+            <div class="sf-focus-ring" id="ve-fr2-{idx}" style="left:66.5%;top:4%;width:29.5%;height:86%;border-color:#FF4D2E;"></div>
+            <div class="sf-ripple" id="ve-crip1-{idx}" style="border-color:#38BDF8;"></div>
+            <div class="sf-ripple" id="ve-crip1b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ve-cbr1-{idx}", "#38BDF8")}
+            <div class="sf-ripple" id="ve-crip2-{idx}" style="border-color:#FF4D2E;"></div>
+            <div class="sf-ripple" id="ve-crip2b-{idx}" style="border-color:#FFFFFF;"></div>
+            {_spark_burst_html(f"ve-cbr2-{idx}", "#FF4D2E")}
+            <div class="sf-sheen" id="ve-csh-{idx}" aria-hidden="true"></div>
+            {_svg_cursor(f"ve-ccur-{idx}", sec)}
+          </div>
+          <div class="ve-chip-row" id="ve-cr-{idx}">{chips}</div>
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#ve-mh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
+            f"D.squashLand(M, '#ve-cf-{idx}', {f0 + 3}, {{ dropY: 55, enterFrames: 7 }});",
+            _sheen_js(f"#ve-csh-{idx}", f0 + 8, f1),
+            f"D.oversizeArrival(M, '#ve-fr1-{idx}', {max(f0 + 4, c1 - 5)}, 1.16, {{ frames: 5, hideAt: {c2 - 3} }});",
+            f"D.arcCursorToEl(M, '#ve-ccur-{idx}', {{ x: 760, y: 200 }}, '#ve-fr1-{idx}', {f0 + 8}, {max(10, c1 - f0 - 8)}, {c1}, {{ rippleEl: '#ve-crip1-{idx}', rippleEl2: '#ve-crip1b-{idx}', burstEl: '#ve-cbr1-{idx}', rippleSize: 185, flashRing: '#ve-fr1-{idx}', flashFill: 'rgba(56,189,248,0.22)', flashGlow: '#38BDF8', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.30, pressTarget: false }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c1 + 1}, 9);",
+            f"D.oversizeArrival(M, '#ve-fr2-{idx}', {c2 - 5}, 1.16, {{ frames: 5 }});",
+            f"D.arcCursorToEl(M, '#ve-ccur-{idx}', {{ x: 260, y: 360 }}, '#ve-fr2-{idx}', {c1 + 8}, {max(10, c2 - c1 - 8)}, {c2}, {{ rippleEl: '#ve-crip2-{idx}', rippleEl2: '#ve-crip2b-{idx}', burstEl: '#ve-cbr2-{idx}', rippleSize: 185, flashRing: '#ve-fr2-{idx}', flashFill: 'rgba(255,77,46,0.22)', flashGlow: '#FF4D2E', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.32, hideAt: {f1}, pressTarget: false }});",
+            f"D.cameraPunch(M, '#scene-{idx}', {c2 + 1}, 10);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
+        ]
+        _sfx("pop", f0 + 3, 0.5)
+        _sfx("click", c1, 2.0)
+        _sfx("ding", c1 + 2, 1.0)
+        _sfx("click", c2, 2.0)
+        _sfx("ding", c2 + 2, 1.0)
+        for ci in range(len(chip_list)):
+            ct = c_times[ci]
+            js.append(f"D.oversizeArrival(M, '#ve-ch-{idx}-{ci}', {ct}, 1.9, {{ frames: 6, fromRotation: {-5 if ci % 2 == 0 else 5}, ease: 'crashIn' }});")
+            _sfx("pop" if ci < 2 else "ding", ct, 1.2)
+
+    elif k == "ve_qc_autopilot":
+        chk_list = beat.badges[:4]
+        done_f = f0 + max(32, int(dur_f * 0.52))
+        stamp_f = min(f1 - 12, done_f + 10)
+        for tf in range(f0 + 6, done_f, 5):
+            _sfx("tick", tf, 0.5)
+        checks_html = "".join(
+            f'<div class="ve-chk-item" id="ve-ck-{idx}-{ci}" data-ui="1">{_svg_check("#22C55E", 38)}<span>{_esc(lbl)}</span></div>'
+            for ci, lbl in enumerate(chk_list)
+        )
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(34,197,94,0.52)")}
+          {sparks}
+          <div class="ve-mid-head" id="ve-qh-{idx}">{_kinetic_words_html(beat.headline, f"ve-qh-{idx}")}</div>
+          <div class="ve-qc-score-card" id="ve-qs-{idx}" data-ui="1">
+            <div class="ve-qc-num" id="ve-qn-{idx}">0/10</div>
+            <div class="ve-qc-track"><div class="ve-qc-fill" id="ve-qf-{idx}"></div></div>
+          </div>
+          <div class="ve-chk-grid" id="ve-qg-{idx}" style="width:{int(w * 0.88)}px;">{checks_html}</div>
+          <div class="ji-listo-stamp" id="ve-qst-{idx}" data-ui="1">
+            {_svg_check("#22C55E", 50)}
+            <span>{_esc(beat.stamp_text or "QC 10/10 APROBADO")}</span>
+          </div>
+          {_spark_burst_html(f"ve-qbr-{idx}", "#22C55E")}
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#ve-qh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
+            f"D.squashLand(M, '#ve-qs-{idx}', {f0 + 3}, {{ dropY: -48, enterFrames: 7 }});",
+            f"M.kf('#ve-qf-{idx}', 'scaleX', [[{f0 + 6}, 0.08, 'cruise'], [{done_f}, 1.0, 'whip']]);",
+            f"M.count('#ve-qn-{idx}', {{ from: 0, to: 10, at: {f0 + 6}, frames: {max(12, done_f - f0 - 6)}, round: true, format: v => v + '/10' }});",
+            f"D.oversizeArrival(M, '#ve-qst-{idx}', {stamp_f}, 2.1, {{ frames: 7, fromRotation: -10, ease: 'crashIn' }});",
+            f"D.spawnClickBurst(M, '#ve-qbr-{idx}', {stamp_f + 1}, {int(w * 0.5)}, {int(h * 0.67)});",
+            f"D.screenFlash(M, '#ji-fl-{idx}', {stamp_f + 1}, 0.42);",
+            f"D.cameraPunch(M, '#scene-{idx}', {stamp_f + 1}, 13);",
+            f"D.pulseBeacon(M, '#ve-qst-{idx}', {stamp_f + 9}, {f1}, 14, 1.08);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
+        ]
+        _sfx("slam", f0 + 1, 1.0)
+        for ci in range(len(chk_list)):
+            ct = f0 + 10 + ci * max(7, (done_f - f0 - 10) // max(1, len(chk_list)))
+            js.append(f"D.anticipateLaunch(M, '#ve-ck-{idx}-{ci}', {ct}, {-60 if ci % 2 == 0 else 60}, 0, {{ mode: 'enter', launchFrames: 6 }});")
+            _sfx("pop", ct, 1.0)
+        _sfx("slam", stamp_f + 1, 2.0)
+        _sfx("chime", stamp_f + 2, 1.4)
+
+    elif k == "ve_honest_stack":
+        st_list = beat.badges[:3]
+        items = "".join(
+            f'<div class="ve-stack-item" id="ve-si-{idx}-{i}" style="border-left:8px solid {accent if i == 0 else (sec if i == 1 else "#22C55E")};" data-ui="1">'
+            f'<span class="ji-ojo-dot" style="background:{accent if i == 0 else (sec if i == 1 else "#22C55E")};"></span>'
+            f'<span>{_esc(b)}</span></div>'
+            for i, b in enumerate(st_list)
+        )
+        t_items = [
+            f0 + min(18, int(dur_f * 0.15)),
+            f0 + min(52, int(dur_f * 0.44)),
+            f0 + min(86, int(dur_f * 0.72)),
+        ]
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(139,92,246,0.48)")}
+          {sparks}
+          <div class="ve-mid-head" id="ve-stkh-{idx}">{_kinetic_words_html(beat.headline, f"ve-stkh-{idx}")}</div>
+          <div class="ve-stack-card" id="ve-stkc-{idx}" data-ui="1" style="width:{int(w * 0.90)}px;">{items}</div>
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.screenFlash(M, '#ji-fl-{idx}', {f0}, 0.32);",
+            f"D.overlapGroup(M, '#ve-stkh-{idx} .kw', {f0}, 3, {{ fromY: 36, fromScale: 1.4, frames: 6 }});",
+            f"D.squashLand(M, '#ve-stkc-{idx}', {f0 + 4}, {{ dropY: 55, enterFrames: 7 }});",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.35, 0.11);",
+        ]
+        _sfx("slam", f0 + 1, 1.2)
+        for i in range(len(st_list)):
+            ti = t_items[i]
+            dir_x = -80 if i % 2 == 0 else 80
+            js += [
+                f"D.anticipateLaunch(M, '#ve-si-{idx}-{i}', {ti}, {dir_x}, 0, {{ mode: 'enter', launchFrames: 7 }});",
+                f"D.cameraPunch(M, '#scene-{idx}', {ti + 5}, 7);",
+                f"D.screenFlash(M, '#ji-fl-{idx}', {ti + 5}, 0.20);",
+            ]
+            _sfx("swipe", ti, 0.0)
+            _sfx("pop" if i < 2 else "ding", ti + 4, 1.5)
+
+    elif k == "ve_cta":
+        click_f = f0 + max(26, int(dur_f * 0.56))
+        pop_f = min(f1 - 10, click_f + 4)
+        html_body = f"""
+        <div class="sf-stage ve-stage" id="wrap-{idx}">
+          {_ji_fx_layers_html(idx, "rgba(34,197,94,0.60)")}
+          {sparks}
+          <div class="ji-cta-top-tag" id="ve-ctag-{idx}" data-ui="1">GRATIS EN GITHUB</div>
+          <div class="ve-cta-q" id="ve-cq-{idx}">{_kinetic_words_html(beat.headline, f"ve-cq-{idx}")}</div>
+          <div class="ve-cta-pill" id="ve-cp-{idx}" data-ui="1">
+            {_svg_check("#22C55E", 44)}
+            <span>{_esc(beat.badges[0] if beat.badges else plan.github_url)}</span>
+          </div>
+          <div class="ve-cta-sub" id="ve-cs-{idx}">{_esc(beat.subtext)}</div>
+          <div class="ji-cta-boom" id="ve-cbm-{idx}" data-ui="1">¡100% OPEN SOURCE!</div>
+          <div class="sf-ripple" id="ve-frip-{idx}" style="border-color:{sec};"></div>
+          <div class="sf-ripple" id="ve-frip2-{idx}" style="border-color:#FFFFFF;"></div>
+          {_spark_burst_html(f"ve-fbr-{idx}", sec)}
+          {_svg_cursor(f"ve-fcc-{idx}", sec)}
+        </div>
+        """
+        js += _ji_fx_layers_js(idx, f0, f1) + [
+            f"D.overlapGroup(M, '#ve-cq-{idx} .kw', {f0}, 4, {{ fromY: 44, fromScale: 1.45, frames: 7 }});",
+            f"D.oversizeArrival(M, '#ve-ctag-{idx}', {f0 + 4}, 1.75, {{ frames: 6, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.squashLand(M, '#ve-cp-{idx}', {f0 + 10}, {{ dropY: 52, enterFrames: 8 }});",
+            f"D.pulseBeacon(M, '#ve-cp-{idx}', {f0 + 28}, {max(f0 + 30, click_f - 2)}, 14, 1.06);",
+            f"D.anticipateLaunch(M, '#ve-cs-{idx}', {f0 + 16}, 0, 32, {{ mode: 'enter', launchFrames: 8 }});",
+            f"D.arcCursorToEl(M, '#ve-fcc-{idx}', {{ x: {int(w * 0.85)}, y: {int(h * 0.72)} }}, '#ve-cp-{idx}', {max(f0 + 12, click_f - 18)}, 16, {click_f}, {{ rippleEl: '#ve-frip-{idx}', rippleEl2: '#ve-frip2-{idx}', burstEl: '#ve-fbr-{idx}', rippleSize: 210, flashRing: '#ve-cp-{idx}', flashFill: '#22C55E', flashGlow: '#22C55E', screenFlashEl: '#ji-fl-{idx}', screenFlashPeak: 0.48, hideAt: {f1} }});",
+            f"D.oversizeArrival(M, '#ve-cbm-{idx}', {pop_f}, 1.48, {{ frames: 7, fromRotation: -4, ease: 'crashIn' }});",
+            f"D.pulseBeacon(M, '#ve-cbm-{idx}', {pop_f + 8}, {f1}, 12, 1.08);",
+            f"D.cameraPunch(M, '#scene-{idx}', {click_f + 1}, 12);",
+            f"D.livingDrift(M, '#wrap-{idx}', {f0}, {f1}, 4, 7, 0.4, 0.12);",
+        ]
+        _sfx("slam", f0 + 1, 1.0)
+        _sfx("tick", f0 + 5, 0.5)
+        _sfx("pop", f0 + 11, 1.0)
+        _sfx("click", click_f, 2.5)
+        _sfx("slam", click_f + 1, 1.5)
+        _sfx("chime", click_f + 3, 1.5)
+
     else:  # joya_cta
         click_f = f0 + max(26, int(dur_f * 0.56))
         pop_f = min(f1 - 10, click_f + 4)
@@ -1226,6 +1519,14 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
         #subtitle-box { font-size:48px; font-weight:900; line-height:1.18; letter-spacing:-0.01em; text-align:center; text-transform:uppercase; padding:8px 18px; color:#F8FAFC; text-shadow:0 6px 20px rgba(0,0,0,0.8); }
         .sw { display:inline-block; margin:0 0.18em; }
         .sw-active { color:#FF9F1C; transform:scale(1.08); }
+        """
+    elif style == "motor_autonomo":
+        bg = "background: #070912;"
+        sub_css = """
+        #subtitle-layer { position:absolute; left:6%; right:6%; top:77%; display:flex; justify-content:center; z-index:50; pointer-events:none; }
+        #subtitle-box { font-size:44px; font-weight:800; line-height:1.22; letter-spacing:-0.015em; text-align:center; padding:14px 28px; border-radius:22px; background:rgba(12,15,30,0.90); border:2.5px solid rgba(139,92,246,0.65); color:#F8FAFC; box-shadow:0 16px 36px rgba(0,0,0,0.5); }
+        .sw { display:inline-block; margin:0 0.1em; padding:2px 8px; border-radius:10px; }
+        .sw-active { background:#8B5CF6; color:#FFFFFF; font-weight:900; transform:scale(1.08); }
         """
     else:
         bg = "background: #0C101C;"
@@ -1383,6 +1684,49 @@ def _format_css(style: str, w: int, h: int, accent: str, sec: str) -> str:
     .ji-cta-pill {{ display:flex; align-items:center; gap:18px; background:#38BDF8; color:#090D16; border:4px solid #0B0D12; font-size:36px; font-weight:900; padding:26px 46px; border-radius:999px; box-shadow:0 20px 50px rgba(56,189,248,0.45); z-index:12; }}
     .ji-cta-sub {{ font-size:36px; font-weight:800; color:#BAE6FD; z-index:6; }}
     .ji-cta-boom {{ background:#FACC15; color:#0B0D12; border:4px solid #0B0D12; font-size:38px; font-weight:900; padding:16px 38px; border-radius:18px; box-shadow:0 20px 46px rgba(250,204,21,0.5); z-index:18; }}
+
+    /* ---- Formato D: motor_autonomo (NTM Video Engine v4.3) ---- */
+    .ve-stage {{ background:radial-gradient(circle at 50% 24%, rgba(139,92,246,0.30) 0%, #070912 68%); }}
+    .ve-hero-halo {{ position:absolute; top:11%; left:50%; width:680px; height:240px; margin-left:-340px; border-radius:50%; background:radial-gradient(circle, rgba(139,92,246,0.52) 0%, rgba(34,211,238,0.28) 45%, transparent 72%); filter:blur(18px); pointer-events:none; z-index:2; }}
+    .ve-hook-head {{ font-size:68px; font-weight:900; text-align:center; line-height:1.03; color:#FFFFFF; max-width:94%; z-index:6; text-shadow:0 8px 26px rgba(0,0,0,0.6); }}
+    .ve-brand-head {{ font-size:78px; font-weight:900; letter-spacing:-0.03em; color:#C4B5FD; line-height:0.98; text-align:center; z-index:6; text-shadow:0 0 42px rgba(139,92,246,0.65); }}
+    .ve-sub-head {{ font-size:36px; font-weight:800; color:#67E8F9; z-index:6; text-align:center; }}
+    .ve-mid-head {{ font-size:64px; font-weight:900; text-align:center; line-height:1.04; color:#FFFFFF; max-width:94%; z-index:6; text-shadow:0 8px 24px rgba(0,0,0,0.55); }}
+    .ve-term-card {{ background:#0D111E; border:4px solid #8B5CF6; border-radius:28px; overflow:hidden; box-shadow:0 28px 70px rgba(139,92,246,0.34); z-index:6; }}
+    .ve-term-bar {{ display:flex; align-items:center; gap:18px; padding:18px 24px; background:#161B2E; border-bottom:2.5px solid #2B3352; }}
+    .ve-dots {{ display:flex; gap:10px; }}
+    .ve-dots span {{ width:16px; height:16px; border-radius:50%; background:#F43F5E; }}
+    .ve-dots span:nth-child(2) {{ background:#FACC15; }}
+    .ve-dots span:nth-child(3) {{ background:#22C55E; }}
+    .ve-term-title {{ font-size:26px; font-weight:800; color:#CBD5E1; }}
+    .ve-term-body {{ padding:30px 28px; display:flex; flex-direction:column; gap:18px; font-family:Consolas,"Cascadia Mono",monospace; }}
+    .ve-cmd-line {{ font-size:30px; font-weight:800; color:#E2E8F0; background:#070A12; padding:16px 20px; border-radius:16px; border:2px solid #2D365A; }}
+    .ve-prompt {{ color:#22D3EE; font-weight:900; }}
+    .ve-log-line {{ font-size:30px; font-weight:800; color:#4ADE80; padding:6px 4px; }}
+    .ve-prog-wrap {{ display:flex; align-items:center; gap:18px; margin-top:6px; }}
+    .ve-prog-track {{ flex:1; height:24px; border-radius:999px; background:#1E243B; overflow:hidden; }}
+    .ve-prog-fill {{ width:100%; height:100%; background:linear-gradient(90deg, #8B5CF6, #22D3EE, #22C55E); transform-origin:left center; }}
+    .ve-prog-pct {{ font-size:38px; font-weight:900; color:#22D3EE; font-variant-numeric:tabular-nums; min-width:96px; text-align:right; }}
+    .ve-stamp-pill {{ background:#22D3EE; color:#070912; border:4px solid #0B0D12; font-size:38px; font-weight:900; padding:14px 36px; border-radius:999px; box-shadow:0 18px 44px rgba(34,211,238,0.5); z-index:16; }}
+    .ve-node-grid {{ display:flex; flex-direction:column; gap:20px; z-index:8; }}
+    .ve-node {{ display:flex; align-items:center; gap:20px; background:#11162A; border:3.5px solid #8B5CF6; border-radius:22px; padding:22px 26px; box-shadow:0 16px 36px rgba(139,92,246,0.22); }}
+    .ve-node-idx {{ width:54px; height:54px; border-radius:14px; background:#8B5CF6; color:#FFFFFF; font-size:32px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0; }}
+    .ve-node-txt {{ flex:1; font-size:36px; font-weight:900; color:#F8FAFC; }}
+    .ve-node-tag {{ font-size:22px; font-weight:900; color:#070912; background:#22D3EE; padding:8px 16px; border-radius:999px; }}
+    .ve-collage-card {{ border-color:#8B5CF6; box-shadow:0 28px 70px rgba(139,92,246,0.34); }}
+    .ve-chip-row {{ display:flex; flex-wrap:wrap; gap:16px; justify-content:center; z-index:12; }}
+    .ve-chip {{ background:#161B33; border:3px solid #22D3EE; color:#E0F2FE; font-size:30px; font-weight:900; padding:12px 26px; border-radius:999px; box-shadow:0 12px 26px rgba(34,211,238,0.30); }}
+    .ve-qc-score-card {{ width:78%; background:#11162A; border:4px solid #22C55E; border-radius:24px; padding:22px 30px; display:flex; align-items:center; gap:24px; z-index:8; box-shadow:0 18px 44px rgba(34,197,94,0.26); }}
+    .ve-qc-num {{ font-size:56px; font-weight:900; color:#4ADE80; font-variant-numeric:tabular-nums; min-width:140px; }}
+    .ve-qc-track {{ flex:1; height:26px; border-radius:999px; background:#1E293B; overflow:hidden; }}
+    .ve-qc-fill {{ width:100%; height:100%; background:linear-gradient(90deg, #8B5CF6, #22C55E); transform-origin:left center; }}
+    .ve-chk-grid {{ display:flex; flex-direction:column; gap:16px; z-index:8; }}
+    .ve-chk-item {{ display:flex; align-items:center; gap:18px; background:#0F1426; border:2.5px solid #22C55E; border-radius:18px; padding:16px 22px; font-size:34px; font-weight:900; color:#F8FAFC; }}
+    .ve-stack-card {{ background:#11162A; border:4.5px solid #8B5CF6; border-radius:30px; padding:34px; display:flex; flex-direction:column; gap:22px; box-shadow:0 26px 60px rgba(139,92,246,0.26); z-index:6; }}
+    .ve-stack-item {{ display:flex; align-items:center; gap:20px; font-size:36px; font-weight:900; color:#F8FAFC; background:#0B0F1F; border-radius:18px; padding:22px 24px; box-shadow:0 12px 28px rgba(0,0,0,0.35); }}
+    .ve-cta-q {{ font-size:66px; font-weight:900; text-align:center; color:#FFFFFF; line-height:1.04; max-width:94%; z-index:6; text-shadow:0 8px 26px rgba(0,0,0,0.55); }}
+    .ve-cta-pill {{ display:flex; align-items:center; gap:16px; background:#8B5CF6; color:#FFFFFF; border:4px solid #0B0D12; font-size:30px; font-weight:900; padding:24px 36px; border-radius:999px; box-shadow:0 20px 50px rgba(139,92,246,0.5); z-index:12; max-width:94%; }}
+    .ve-cta-sub {{ font-size:36px; font-weight:800; color:#67E8F9; z-index:6; }}
 
     {sub_css}
     """

@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--app",
-        choices=["auto", "safetune", "streamlite", "clipcut", "ecosystem"],
+        choices=["auto", "safetune", "streamlite", "clipcut", "ecosystem", "video_engine"],
         default="auto",
         help="Aplicación objetivo o 'auto' para selección autónoma.",
     )
@@ -78,9 +78,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--format-style",
         dest="format_style",
-        choices=["auto", "pulso_editorial", "dolor_a_prueba", "joya_interactiva", "classic"],
+        choices=["auto", "pulso_editorial", "dolor_a_prueba", "joya_interactiva", "motor_autonomo", "classic"],
         default="auto",
-        help="Estilo de formato v4 ('pulso_editorial', 'dolor_a_prueba', 'joya_interactiva', 'classic' o 'auto').",
+        help="Estilo de formato v4 ('pulso_editorial', 'dolor_a_prueba', 'joya_interactiva', 'motor_autonomo', 'classic' o 'auto').",
     )
     parser.add_argument(
         "--voice",
@@ -204,8 +204,8 @@ def main(argv: list[str] | None = None) -> int:
             report = pub.publish_all_latest(platforms=platforms, privacy=args.privacy, dry_run=args.dry_run)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
-        if args.app not in {"clipcut", "safetune", "streamlite"}:
-            print("ERROR: con --publish indica --app clipcut|safetune|streamlite", file=sys.stderr)
+        if args.app not in {"clipcut", "safetune", "streamlite", "video_engine"}:
+            print("ERROR: con --publish indica --app clipcut|safetune|streamlite|video_engine", file=sys.stderr)
             return 2
         if args.video_path:
             vp = Path(args.video_path)

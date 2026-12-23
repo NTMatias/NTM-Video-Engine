@@ -726,6 +726,10 @@ def ensure_app_media(
     Reuses existing valid assets when force=False.
     """
     key = (app_key or "").strip().lower()
+    if key == "video_engine":
+        ve_dir = cfg.screenshots_dir / "video_engine"
+        ve_shots = [p for p in sorted(ve_dir.glob("*.png")) if is_valid_png(p)] if ve_dir.is_dir() else []
+        return ve_shots, []
     if key == "ecosystem":
         all_shots: list[Path] = []
         all_demos: list[Path] = []

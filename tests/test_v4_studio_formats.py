@@ -100,4 +100,9 @@ def test_studio_format_html_passes_motionmaxxing_lint(tmp_path: Path, style, app
 
 
 def test_all_three_studio_formats_registered():
-    assert set(STUDIO_FORMAT_STYLES) == {"pulso_editorial", "dolor_a_prueba", "joya_interactiva"}
+    assert set(STUDIO_FORMAT_STYLES) == {
+        "pulso_editorial",
+        "dolor_a_prueba",
+        "joya_interactiva",
+        "motor_autonomo",
+    }

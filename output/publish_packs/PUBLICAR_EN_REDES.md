@@ -178,3 +178,61 @@ Descarga oficial GRATIS y open source aquí 👉 https://github.com/NTMatias/str
 ```
 
 ---
+
+## NTM Video Engine
+- **Archivo MP4:** `video_engine_motor_autonomo_vertical_20261223_233459.mp4`
+- **Ruta completa:** `C:\Users\User\.gemini\antigravity\scratch\NTM-Video-Engine\output\video_engine_motor_autonomo_vertical_20261223_233459.mp4`
+- **Repositorio:** https://github.com/NTMatias/NTM-Video-Engine
+
+### YouTube Shorts
+**Título:** `Este video lo hizo un solo comando | NTM Video Engine (Gratis) #Shorts`
+
+```text
+¿Y si te digo que este video completo se creó con un solo comando en mi PC?
+
+NTM Video Engine es mi motor modular, GRATIS y open source en Python para Windows que automatiza la producción completa de videos cortos:
+
+✅ Investiga el tema, arma el guion y genera la narración + efectos SFX
+✅ Animaciones deterministas con GSAP / HyperFrames + Chrome CDP y FFmpeg
+✅ Subtítulos sincronizados palabra por palabra y capturas reales de tus apps
+✅ Control de calidad automático 10/10 antes de exportar el MP4
+✅ Soporta voces gratuitas (Edge / Piper) y ElevenLabs opcional
+✅ Packs y publicador oficial OAuth para YouTube Shorts, TikTok e Instagram Reels
+
+Código fuente (MIT):
+https://github.com/NTMatias/NTM-Video-Engine
+
+Más herramientas en NTM Soft (@ntmsoft):
+https://github.com/NTMatias
+
+#NTMVideoEngine #Python #FFmpeg #Automatizacion #OpenSource #IA #NTMSoft #Shorts
+```
+
+**Tags:** `ntm video engine, automatizar videos python, ffmpeg, shorts automaticos, open source, windows, ntm soft, shorts`
+
+### TikTok
+```text
+Este video completo lo generó UN SOLO COMANDO en mi PC 🤖 NTM Video Engine: guion, voz, efectos, animaciones, subtítulos y QC 10/10 automático. Gratis y open source en GitHub (@ntmsoft) 🔗 #Python #Automatizacion #FFmpeg #OpenSource #TechES #NTMSoft
+```
+
+### Instagram Reels
+```text
+¿Y si te digo que ESTE video lo creó un solo comando en mi PC? 🤖
+
+NTM Video Engine (Python + FFmpeg + GSAP, gratis y open source):
+• Investiga, redacta guion y sincroniza subtítulos
+• Voz gratis (Edge/Piper) o ElevenLabs opcional + SFX
+• Capturas reales y control de calidad 10/10
+• Packs listos para Shorts, TikTok y Reels
+
+Repositorio oficial en la bio (github.com/NTMatias/NTM-Video-Engine) 🚀
+
+#NTMVideoEngine #Python #Automatizacion #FFmpeg #OpenSource #NTMSoft
+```
+
+### Comentario fijado (las 3 redes)
+```text
+Código fuente GRATIS (MIT): https://github.com/NTMatias/NTM-Video-Engine ¿Te gustaría un tutorial paso a paso para correrlo en tu PC?
+```
+
+---
